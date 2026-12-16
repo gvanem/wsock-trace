@@ -55,6 +55,13 @@ queried with location(1).
 	This command downloads and imports WHOIS data from the Regional
 	Internet Registries (AFRINIC, APNIC, ARIN, JPNIC, LACNIC, RIPE).
 	+
+	The WHOIS data of ARIN cannot be downloaded, so that geofeeds of networks
+	in its region are being found in the route objects of its Internet Routing
+	Registry instead.
+	+
+	The source ASNAMES is the list of the names of all Autonomous Systems of the
+	RIPE NCC, which are only being used for those that no RIR has a name for.
+	+
 	If one or more SOURCE arguments are given, only these sources will be
 	updated.
 	+
@@ -75,8 +82,8 @@ queried with location(1).
 	the database.
 
 'update-feeds [FEED ...]'::
-	This command updates data from third-party feeds, currently the AWS and
-	OCI IP ranges as well as the Spamhaus DROP and ASN-DROP lists.
+	This command updates data from third-party feeds, currently the AWS, OCI
+	and Cloudflare IP ranges as well as the Spamhaus DROP and ASN-DROP lists.
 	+
 	If one or more FEED arguments are given, only these feeds will be
 	updated.

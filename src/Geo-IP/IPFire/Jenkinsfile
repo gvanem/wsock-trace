@@ -7,6 +7,12 @@ pipeline {
 		// build. Nothing that has been started is ever being aborted, so that
 		// we can always see what the last build was that has passed.
 		disableConcurrentBuilds()
+
+		// Every build archives about 1 GiB (mostly the output of the tests), and
+		// nothing has ever removed old builds, which has filled the disk of Jenkins
+		// so that no build could be started any more. The last successful build
+		// always stays.
+		buildDiscarder(logRotator(numToKeepStr: "40", artifactNumToKeepStr: "3"))
 	}
 
 	stages {
@@ -562,17 +568,7 @@ pipeline {
 								def arches = []
 
 								for (arch in releases[distro]) {
-									try {
-										unstash "${distro}-${arch}"
-
-									// Nothing will have been stashed if the build has failed
-									} catch (e) {
-										if (!debianMayFail(distro))
-											throw e
-
-										echo "Nothing has been built for ${distro} (${arch})"
-										continue
-									}
+									unstash "${distro}-${arch}"
 
 									arches.add(arch)
 								}
@@ -909,10 +905,92 @@ def installBuildDepsRedHat(distro, compiler) {
 			pkg-config \
 			${compiler} \
 			\
+			lua \
 			lua-devel \
-			lua-lunit \
 			openssl-devel \
 			perl-devel \
+			"perl(Test::More)" \
+			python3-devel \
+			systemd-devel
+	"""
+}
+
+// Installs everything we need on RHEL and its derivatives
+def installBuildDepsEnterpriseLinux(distro, compiler) {
+	// Ensure the system is up to date
+	sh "dnf upgrade -y"
+
+	// Enable EPEL and CodeReady Builder
+	sh "dnf install -y epel-release dnf-plugins-core"
+	sh "dnf config-manager --set-enabled crb"
+
+	// Install our own build and runtime dependencies
+	//
+	//
+	// clang needs the startup files of GCC, which Perl uses to build its
+	// module anyways.
+	sh """
+		dnf install -y \
+			asciidoc \
+			autoconf \
+			automake \
+			diffutils \
+			findutils \
+			gawk \
+			gcc \
+			gettext-devel \
+			glibc-devel \
+			intltool \
+			libtool \
+			make \
+			pkgconf \
+			${compiler} \
+			\
+			lua \
+			lua-devel \
+			openssl-devel \
+			perl-devel \
+			"perl(ExtUtils::MakeMaker)" \
+			"perl(Test::More)" \
+			python3-devel \
+			systemd-devel
+	"""
+}
+
+// Installs everything we need on openSUSE
+def installBuildDepsOpenSUSE(distro, compiler) {
+	// Ensure the system is up to date
+	sh "zypper --non-interactive refresh"
+
+	// Install our own build and runtime dependencies
+	//
+	//
+	// clang needs the startup files of GCC, which Perl uses to build its
+	// module anyways.
+	sh """
+		zypper --non-interactive install \
+			asciidoc \
+			autoconf \
+			automake \
+			diffutils \
+			docbook-xsl-stylesheets \
+			findutils \
+			gawk \
+			gcc \
+			gettext-tools \
+			glibc-devel \
+			intltool \
+			libtool \
+			libxslt-tools \
+			make \
+			pkgconf \
+			${compiler} \
+			\
+			libopenssl-devel \
+			lua54 \
+			lua54-devel \
+			perl \
+			"perl(ExtUtils::MakeMaker)" \
 			"perl(Test::More)" \
 			python3-devel \
 			systemd-devel
@@ -943,7 +1021,6 @@ def installBuildDepsAlpine(distro, compiler) {
 			\
 			lua5.4 \
 			lua5.4-dev \
-			lua-unit \
 			openssl-dev \
 			perl \
 			perl-dev \
@@ -998,7 +1075,6 @@ def installBuildDepsDebian(distro, compiler, arch) {
 			libpython3-dev \
 			libssl-dev \
 			libsystemd-dev \
-			lua-unit \
 			lua5.4
 	"""
 }
@@ -1173,6 +1249,12 @@ def inContainer(image, name, Closure body) {
 	}
 }
 
+// Tumbleweed regularly has an inconsistent package repository, which we cannot
+// fix, so a failure there must not fail the entire build
+def testsMayFail(distro) {
+	return distro == "opensuse/tumbleweed"
+}
+
 // Runs the build and the test suite on all distributions, with all compilers
 def runAllTests() {
 	def distros = [
@@ -1185,8 +1267,12 @@ def runAllTests() {
 		"fedora:rawhide",
 		"fedora:45",
 		"fedora:44",
+		"almalinux:10",
+		"almalinux:9",
+		"opensuse/tumbleweed",
+		"opensuse/leap:16.0",
+		"ubuntu:26.10",
 		"ubuntu:26.04",
-		"ubuntu:25.10",
 	]
 
 	def compilers = ["gcc", "clang"]
@@ -1200,8 +1286,18 @@ def runAllTests() {
 			def compiler = c
 
 			branches["${distro} (${compiler})"] = {
-				inContainer(distro, "${distro.replace(":", "-")}/${compiler}") {
-					runTests(distro, compiler)
+				if (testsMayFail(distro)) {
+					// Only mark the build as unstable, so that everything else is
+					// still being run and published
+					catchError(buildResult: "UNSTABLE", stageResult: "FAILURE") {
+						inContainer(distro, "${distro.replace(":", "-")}/${compiler}") {
+							runTests(distro, compiler)
+						}
+					}
+				} else {
+					inContainer(distro, "${distro.replace(":", "-")}/${compiler}") {
+						runTests(distro, compiler)
+					}
 				}
 			}
 		}
@@ -1224,6 +1320,14 @@ def runTests(distro, compiler) {
 		// Fedora, etc.
 		} else if (distro.contains("fedora")) {
 			installBuildDepsRedHat(distro, compiler)
+
+		// AlmaLinux
+		} else if (distro.contains("almalinux")) {
+			installBuildDepsEnterpriseLinux(distro, compiler)
+
+		// openSUSE
+		} else if (distro.contains("opensuse")) {
+			installBuildDepsOpenSUSE(distro, compiler)
 
 		// Debian & Ubuntu
 		} else if (distro.contains("debian") || distro.contains("ubuntu")) {
@@ -1303,27 +1407,15 @@ def runTests(distro, compiler) {
 */
 def debianReleases() {
 	return [
-		"sid"      : ["amd64", "arm64", "armhf", "i386", "loong64", "ppc64el", "riscv64", "s390x"],
 		"forky"    : ["amd64", "arm64", "armhf", "i386", "loong64", "ppc64el", "riscv64", "s390x"],
 		"trixie"   : ["amd64", "arm64", "armel", "armhf", "i386", "ppc64el", "riscv64", "s390x"],
 		"bookworm" : ["amd64", "arm64", "armhf", "i386", "ppc64el"],
 	]
 }
 
-/*
-	Whether building for a release of Debian may fail without failing the build
-
-	sid changes every day, and some of its packages cannot be installed together
-	every once in a while, until the next upload has fixed it.
-*/
-def debianMayFail(release) {
-	return release == "sid"
-}
-
 // The suite that a release of Debian is in
 def debianSuite(release) {
 	def suites = [
-		"sid"      : "unstable",
 		"forky"    : "testing",
 		"trixie"   : "stable",
 		"bookworm" : "oldstable",
@@ -1345,18 +1437,8 @@ def debianBuildAllPackages() {
 			def arch = a
 
 			branches["${release} (${arch})"] = {
-				if (debianMayFail(release)) {
-					// Only mark the build as unstable, so that everything else is
-					// still being published
-					catchError(buildResult: "UNSTABLE", stageResult: "FAILURE") {
-						inContainer("debian:${release}", "debian-${release}/${arch}") {
-							debianBuildPackages(release, arch)
-						}
-					}
-				} else {
-					inContainer("debian:${release}", "debian-${release}/${arch}") {
-						debianBuildPackages(release, arch)
-					}
+				inContainer("debian:${release}", "debian-${release}/${arch}") {
+					debianBuildPackages(release, arch)
 				}
 			}
 		}
@@ -1746,7 +1828,7 @@ def debianBuildPackages(release, arch) {
 	}
 
 	stage("Install Build Dependencies") {
-		// In testing and unstable, a library is not always being rebuilt for
+		// In testing, a library is not always being rebuilt for
 		// all architectures at the same time, and its documentation then
 		// differs between them. dpkg refuses to install those next to each
 		// other, which is what we have to do. This does not matter to what
@@ -1755,7 +1837,7 @@ def debianBuildPackages(release, arch) {
 			options=""
 
 			case "${release}" in
-				sid|forky)
+				forky)
 					options="-o Dpkg::Options::=--force-overwrite"
 					;;
 			esac

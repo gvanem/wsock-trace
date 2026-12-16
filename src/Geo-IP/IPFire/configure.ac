@@ -1,6 +1,6 @@
 AC_PREREQ(2.60)
 AC_INIT([libloc],
-        [0.9.19],
+        [0.9.20],
         [location@lists.ipfire.org],
         [libloc],
         [https://www.ipfire.org/location/])
@@ -31,7 +31,7 @@ gl_LD_VERSION_SCRIPT
 AM_GNU_GETTEXT_VERSION(0.21)
 AM_GNU_GETTEXT([external])
 
-IT_PROG_INTLTOOL([0.40.0])
+IT_PROG_INTLTOOL([0.40.0], [no-xml])
 
 # Interpret embedded Python in HTML files
 XGETTEXT="${XGETTEXT} -L Python --keyword=_:1,2 --keyword=N_:1,2 --no-location"
@@ -213,8 +213,13 @@ CC_CHECK_FLAGS_APPEND([with_cflags], [CFLAGS], [\
 
 # --as-needed / --gc-sections are GNU ld flags. Apple's ld ignores them with a
 # warning, which the link probe can't detect, so only offer them off-Darwin.
+# On Darwin, opt out of the dyld shared cache so ld permits a /usr/lib
+# install_name to link with -undefined dynamic_lookup or non-system libraries.
 AS_CASE([$host_os],
-	[darwin*], [],
+	[darwin*], [
+		CC_CHECK_LDFLAGS([-Wl,-not_for_dyld_shared_cache],
+			[with_ldflags="$with_ldflags -Wl,-not_for_dyld_shared_cache"])
+	],
 	[
 		CC_CHECK_FLAGS_APPEND([with_ldflags], [LDFLAGS], [\
 			-Wl,--as-needed \
@@ -277,7 +282,12 @@ if test "x${enable_asan}" = "xyes"; then
 		asan_runtime="$(${CC} -print-file-name=libclang_rt.asan-$(uname -m).so)"
 	])
 
-	bindings_test_env="LD_PRELOAD=${asan_runtime} ASAN_OPTIONS=detect_leaks=0"
+	AS_CASE([$host_os],
+		[darwin*], [
+			bindings_test_env='DYLD_INSERT_LIBRARIES="$(abs_builddir)/src/.libs/libloc.dylib" ASAN_OPTIONS=detect_leaks=0'
+		],
+		[bindings_test_env="LD_PRELOAD=${asan_runtime} ASAN_OPTIONS=detect_leaks=0"]
+	)
 fi
 
 AC_SUBST([BINDINGS_TEST_ENV], ${bindings_test_env})
@@ -363,13 +373,13 @@ AS_IF(
 
 		AC_SUBST(LUA_VERSION)
 
-		LUA_INSTALL_LMOD=$($PKG_CONFIG --define-variable=prefix=${prefix} --variable=INSTALL_LMOD ${lua})
+		LUA_INSTALL_LMOD=$($PKG_CONFIG --define-variable=prefix='${prefix}' --variable=INSTALL_LMOD ${lua})
 		if test -z "${LUA_INSTALL_LMOD}"; then
 			LUA_INSTALL_LMOD="${datadir}/lua/${LUA_VERSION}"
 		fi
 		AC_SUBST(LUA_INSTALL_LMOD)
 
-		LUA_INSTALL_CMOD=$($PKG_CONFIG --define-variable=prefix=${prefix} --variable=INSTALL_CMOD ${lua})
+		LUA_INSTALL_CMOD=$($PKG_CONFIG --define-variable=prefix='${prefix}' --variable=INSTALL_CMOD ${lua})
 		if test -z "${LUA_INSTALL_CMOD}"; then
 			LUA_INSTALL_CMOD="${libdir}/lua/${LUA_VERSION}"
 		fi
@@ -384,8 +394,11 @@ AS_IF(
 			# The interpreter does not have the same name everywhere
 			AC_CHECK_PROGS([LUA], [lua${LUA_VERSION} lua])
 
-			AX_PROG_LUA_MODULES([luaunit], [enable_lua_tests=yes],
-				[AC_MSG_WARN([luaunit is missing, won't run tests])])
+			AS_IF([test -n "$LUA"], [
+				enable_lua_tests=yes
+			], [
+				AC_MSG_WARN([The Lua interpreter is missing, won't run tests])
+			])
 		])
 	],
 )

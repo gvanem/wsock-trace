@@ -85,7 +85,6 @@ static int test_lookups(struct loc_database* db) {
 		}
 
 		// The first address is being formatted for each call
-
 		if (network && !loc_network_format_first_address(network))
 			r = -EINVAL;
 

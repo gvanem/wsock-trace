@@ -24,12 +24,6 @@
 #include <unistd.h>
 #include <syslog.h>
 
-#ifdef _WIN32
-  #include <ws2tcpip.h>
-#else
-error(1): wrong syntax
-#endif
-
 #include <libloc/libloc.h>
 #include <libloc/compat.h>
 #include <libloc/database.h>

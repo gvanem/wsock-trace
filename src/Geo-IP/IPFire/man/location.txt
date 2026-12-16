@@ -177,6 +177,35 @@ It will then try to download a file with that version from a mirror server.
 If the downloaded file is outdated, the next mirror will be tried until we
 have found a file that is recent enough.
 
+== PROXIES
+If the system cannot reach the Internet directly, 'location update' can download
+the database through an HTTP proxy. The proxy is not configured in 'location'
+itself. It is read from the environment, like by most other tools:
+
+	* 'https_proxy': The proxy that is used to connect to the mirror servers,
+	  for example 'http://proxy.example.com:3128'. The proxy has to allow
+	  'CONNECT' requests to port 443. Credentials can be passed in the URL
+	  ('http://user:password@proxy.example.com:3128').
+	* 'http_proxy': The proxy for plain HTTP requests.
+	* 'no_proxy': A comma-separated list of hosts that will be contacted
+	  directly.
+
+Services that are started by systemd do not inherit the environment of a shell.
+Therefore, to use a proxy for the automatic updates, the variables need to be
+set for the 'location-update.service' unit, for example in a drop-in file that
+can be created with 'systemctl edit location-update.service':
+
+	[Service]
+	Environment="https_proxy=http://proxy.example.com:3128"
+
+Setting them on 'location-update.timer' has no effect, because the timer only
+starts the service.
+
+The proxy is only used for downloading the database. The query to the DNS that
+tells 'location update' which version is the latest is sent to the resolver of
+the system directly. If that query fails, the update does not fail but the
+database is downloaded without knowing whether a newer version exists.
+
 == BUG REPORTS
 Please report all bugs to the bugtracker at https://bugzilla.ipfire.org/;
 refer to https://wiki.ipfire.org/devel/bugzilla for details.

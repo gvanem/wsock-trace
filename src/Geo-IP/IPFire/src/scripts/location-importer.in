@@ -197,13 +197,16 @@ class CLI(object):
 					first_seen_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
 					last_seen_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP);
 				CREATE UNIQUE INDEX IF NOT EXISTS announcements_networks ON announcements(network);
-				CREATE INDEX IF NOT EXISTS announcements_search2 ON announcements
-					USING SPGIST(network inet_ops);
 				ALTER TABLE announcements ALTER COLUMN first_seen_at SET NOT NULL;
 				ALTER TABLE announcements ALTER COLUMN last_seen_at  SET NOT NULL;
 
 				-- autnums
 				CREATE TABLE IF NOT EXISTS autnums(number bigint, name text NOT NULL);
+
+				-- autnum_names: the names of all ASes from the RIPE NCC, which we only use
+				-- for ASes that we have not found a name for otherwise
+				CREATE TABLE IF NOT EXISTS autnum_names(number bigint NOT NULL, name text NOT NULL);
+				CREATE UNIQUE INDEX IF NOT EXISTS autnum_names_number ON autnum_names(number);
 				ALTER TABLE autnums ADD COLUMN IF NOT EXISTS source text;
 				CREATE UNIQUE INDEX IF NOT EXISTS autnums_number ON autnums(number);
 
@@ -217,8 +220,6 @@ class CLI(object):
 				ALTER TABLE networks ADD COLUMN IF NOT EXISTS original_countries text[];
 				ALTER TABLE networks ADD COLUMN IF NOT EXISTS source text;
 				CREATE UNIQUE INDEX IF NOT EXISTS networks_network ON networks(network);
-				CREATE INDEX IF NOT EXISTS networks_search2 ON networks
-					USING SPGIST(network inet_ops);
 
 				-- geofeeds
 				CREATE TABLE IF NOT EXISTS geofeeds(
@@ -298,13 +299,27 @@ class CLI(object):
 				ALTER TABLE network_overrides ADD COLUMN IF NOT EXISTS is_drop boolean;
 				ALTER TABLE network_overrides DROP COLUMN IF EXISTS source;
 
+				-- Returns whether network a contains network b. Unlike >>= on its own, the
+				-- planner can search for b in a B-tree index with this, which is inlined.
+				CREATE OR REPLACE FUNCTION network_contains(a inet, b inet)
+					RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+						SELECT
+							b >= network(a)
+						AND
+							b <= set_masklen(broadcast(a), CASE family(a) WHEN 4 THEN 32 ELSE 128 END)
+						AND
+							a >>= b
+					$$;
+
 				-- Cleanup things we no longer need
 				DROP TABLE IF EXISTS geofeed_overrides;
 				DROP INDEX IF EXISTS announcements_family;
 				DROP INDEX IF EXISTS announcements_search;
+				DROP INDEX IF EXISTS announcements_search2;
 				DROP INDEX IF EXISTS geofeed_networks_search;
 				DROP INDEX IF EXISTS networks_family;
 				DROP INDEX IF EXISTS networks_search;
+				DROP INDEX IF EXISTS networks_search2;
 				DROP INDEX IF EXISTS network_feeds_search;
 				DROP INDEX IF EXISTS network_geofeeds_unique;
 				DROP INDEX IF EXISTS network_geofeeds_search;
@@ -345,20 +360,32 @@ class CLI(object):
 		# Add all Autonomous Systems
 		log.info("Writing Autonomous Systems...")
 
-		# Select all ASes with a name
+		# Select all ASes with a name. The names of the RIPE NCC are only being used
+		# if no RIR has a name for an AS.
 		rows = self.db.query("""
+			WITH numbers AS (
+				SELECT number FROM autnums
+				UNION
+				SELECT number FROM autnum_names
+			)
+
 			SELECT
-				autnums.number AS number,
+				numbers.number AS number,
 				COALESCE(
 					overrides.name,
-					autnums.name
+					autnums.name,
+					autnum_names.name
 				) AS name
 			FROM
-				autnums
+				numbers
 			LEFT JOIN
-				autnum_overrides overrides ON autnums.number = overrides.number
+				autnums ON numbers.number = autnums.number
+			LEFT JOIN
+				autnum_names ON numbers.number = autnum_names.number
+			LEFT JOIN
+				autnum_overrides overrides ON numbers.number = overrides.number
 			ORDER BY
-				autnums.number
+				numbers.number
 			""")
 
 		for row in rows:
@@ -426,19 +453,32 @@ class CLI(object):
 			UNION
 
 			SELECT
-				network
+				geofeed_networks.network
 			FROM
+				geofeeds
+			JOIN
+				network_geofeeds networks
+			ON
+				geofeeds.url = networks.url
+			JOIN
 				geofeed_networks
+			ON
+				geofeeds.id = geofeed_networks.geofeed_id
+			AND
+				networks.network >>= geofeed_networks.network
 		""")
 
-		# Create an index to search through networks faster
+		# Create an index to search through networks faster. It must not be an
+		# SP-GiST index, which does not find all networks if it has IPv4 and IPv6
+		# networks in it. network_contains() searches through this one.
 		self.db.execute("""
 			CREATE INDEX
 				n_search
 			ON
 				n
-			USING
-				SPGIST(network)
+			(
+				network
+			)
 		""")
 
 		# Analyze n
@@ -467,7 +507,7 @@ class CLI(object):
 				JOIN
 					announcements
 				ON
-					announcements.network >>= n.network
+					network_contains(announcements.network, n.network)
 			)
 
 			-- Store the result
@@ -504,7 +544,7 @@ class CLI(object):
 				JOIN
 					networks
 				ON
-					networks.network >>= n.network
+					network_contains(networks.network, n.network)
 			)
 
 			UPDATE
@@ -559,7 +599,7 @@ class CLI(object):
 				JOIN
 					geofeeds
 				ON
-					geofeeds.network >>= n.network
+					network_contains(geofeeds.network, n.network)
 			)
 
 			UPDATE
@@ -601,7 +641,7 @@ class CLI(object):
 				JOIN
 					network_feeds
 				ON
-					network_feeds.network >>= n.network
+					network_contains(network_feeds.network, n.network)
 			)
 
 			UPDATE
@@ -699,7 +739,7 @@ class CLI(object):
 				JOIN
 					network_overrides
 				ON
-					network_overrides.network >>= n.network
+					network_contains(network_overrides.network, n.network)
 			)
 
 			UPDATE
@@ -769,6 +809,51 @@ class CLI(object):
 			WHERE
 				networks.network = n.network
 		""")
+
+		# Announcements can be larger than anything in the RIR data. Then there is no
+		# network that contains them and they do not get a country, although all the
+		# networks that are inside of them agree on one. Pass it on to the larger network,
+		# but only if there is no doubt where it is.
+		#
+		# The countries have changed a lot since n was analyzed, and with the old
+		# statistics the planner expects almost no network to have a country and joins
+		# the table with itself using sequential scans, which takes hours. Therefore we
+		# analyze n again and look for the networks inside of each network with the index.
+		self.db.execute("ANALYZE n")
+
+		self.db.execute("""
+			UPDATE
+				n
+			SET
+				country = networks.country
+			FROM (
+				SELECT
+					parent.network,
+					children.country
+				FROM
+					n parent
+				CROSS JOIN LATERAL (
+					SELECT
+						MIN(child.country) AS country,
+						COUNT(DISTINCT child.country) AS countries
+					FROM
+						n child
+					WHERE
+						network_contains(parent.network, child.network)
+					AND
+						parent.network <> child.network
+					AND
+						child.country IS NOT NULL
+				) children
+				WHERE
+					parent.country IS NULL
+				AND
+					children.countries = 1
+			) networks
+			WHERE
+				networks.network = n.network
+			""",
+		)
 
 		# Here we could remove some networks that we no longer need, but since we
 		# already have implemented our deduplication/merge algorithm this would not
@@ -854,6 +939,12 @@ class CLI(object):
 			("ARIN", (
 				(self._import_extended_format, "https://ftp.arin.net/pub/stats/arin/delegated-arin-extended-latest"),
 				(self._import_arin_as_names,   "https://ftp.arin.net/pub/resource_registry_service/asns.csv"),
+				(self._import_irr_geofeeds,    "https://ftp.arin.net/pub/rr/arin.db.gz"),
+			)),
+
+			# The names of all Autonomous Systems, as the RIPE NCC knows them
+			("ASNAMES", (
+				(self._import_as_names, "https://ftp.ripe.net/ripe/asnames/asn.txt"),
 			)),
 
 			# Japan Network Information Center
@@ -1025,22 +1116,41 @@ class CLI(object):
 						),
 						filtered AS (
 							SELECT
-								DISTINCT ON (c.network)
 								c.network,
 								c.country,
 								c.original_countries,
 								c.source,
-								masklen(networks.network),
-								networks.country AS parent_country
+								parent.country AS parent_country
 							FROM
 								candidates c
-							LEFT JOIN
-								networks
-							ON
-								c.network << networks.network
-							ORDER BY
-								c.network,
-								masklen(networks.network) DESC NULLS LAST
+
+							-- Find the smallest network that the candidate is in. Those can only
+							-- be the candidate with a shorter prefix, which we look up one after
+							-- the other in the unique index of networks.
+							LEFT JOIN LATERAL
+							(
+								SELECT
+									n.country
+								FROM
+									generate_series(masklen(c.network) - 1, 0, -1) AS prefix
+								CROSS JOIN LATERAL
+								(
+									SELECT
+										networks.country
+									FROM
+										networks
+									WHERE
+										networks.network = network(set_masklen(c.network, prefix))
+
+									-- Don't let the planner turn this into a join, which it
+									-- would do with all networks, because it cannot know that
+									-- there are only up to 128 prefixes
+									OFFSET 0
+								) n
+								ORDER BY
+									prefix DESC
+								LIMIT 1
+							) parent ON TRUE
 						)
 						INSERT INTO
 							networks(network, country, original_countries, source)
@@ -1091,6 +1201,71 @@ class CLI(object):
 		# Iterate over all blocks
 		for block in iterate_over_blocks(f):
 			self._parse_block(block, source, countries)
+
+	async def _import_as_names(self, source, countries, f, *args):
+		"""
+			Imports the names of all ASes from a list like "1 LVLT-1 - Level 3 Parent, LLC, US"
+		"""
+		# Replace all names that we have had before
+		self.db.execute("DELETE FROM autnum_names")
+
+		for line in iterate_over_lines(f):
+			# Split the number from the rest
+			number, space, name = line.partition(" ")
+
+			try:
+				number = int(number)
+			except ValueError:
+				log.warning("Could not parse AS name: %s" % line)
+				continue
+
+			if not self._check_parsed_asn(number):
+				continue
+
+			# Remove the country code at the end
+			name = re.sub(r",\s*[A-Z]{2}$", "", name)
+
+			# The description comes after the handle, separated by a dash or a space
+			handle, dash, description = name.partition(" - ")
+			if not dash:
+				handle, space, description = name.partition(" ")
+
+			# Use the handle if there is nothing else
+			name = description.strip() or handle.strip()
+			if not name:
+				continue
+
+			self.db.execute("""
+				INSERT INTO
+					autnum_names
+				(
+					number,
+					name
+				)
+				VALUES
+				(
+					%s, %s
+				)
+				ON CONFLICT
+				(
+					number
+				)
+				DO UPDATE SET
+					name = excluded.name
+				""", number, name,
+			)
+
+	async def _import_irr_geofeeds(self, source, countries, f, *args):
+		"""
+			Imports the Geofeeds that route objects in an IRR database refer to
+		"""
+		# Iterate over all blocks
+		for block in iterate_over_blocks(f):
+			# We are only interested in route objects
+			if not block[0].startswith(("route:", "route6:")):
+				continue
+
+			self._parse_route_block(block, source)
 
 	async def _import_extended_format(self, source, countries, f, *args):
 		# Iterate over all lines
@@ -1195,6 +1370,11 @@ class CLI(object):
 			log.debug("Skipping unspecified network: %s" % network)
 			return False
 
+		# Ignore multicast and reserved networks
+		elif network.is_multicast or network.is_reserved:
+			log.debug("Skipping multicast or reserved network: %s" % network)
+			return False
+
 		# IPv6
 		if network.version == 6:
 			if network.prefixlen < 10:
@@ -1240,7 +1420,7 @@ class CLI(object):
 
 		# Make sure that this is a HTTPS URL
 		if not url.scheme == "https":
-			log.warning("Skipping Geofeed URL that is not using HTTPS: %s" \
+			log.debug("Skipping Geofeed URL that is not using HTTPS: %s" \
 				% url.geturl())
 			return
 
@@ -1262,6 +1442,10 @@ class CLI(object):
 		# organisation
 		elif line.startswith("organisation:"):
 			return self._parse_org_block(block, source_key)
+
+		# route, which we only need for their Geofeeds
+		elif line.startswith("route:") or line.startswith("route6:"):
+			return self._parse_route_block(block, source_key)
 
 	def _parse_autnum_block(self, block, source_key):
 		autnum = {}
@@ -1299,7 +1483,7 @@ class CLI(object):
 					autnum.get("org"), autnum.get("descr"), source_key,
 				)
 			else:
-				log.warning("ASN %s neither has an organisation handle nor a description line set, omitting" % \
+				log.debug("ASN %s neither has an organisation handle nor a description line set, omitting" % \
 						autnum.get("asn"))
 				return
 
@@ -1319,7 +1503,7 @@ class CLI(object):
 			# Filter any inetnum records which are only referring to IP space
 			# not managed by that specific RIR...
 			if key == "netname":
-				if re.match(r"^(ERX-NETBLOCK|(AFRINIC|ARIN|LACNIC|RIPE)-CIDR-BLOCK|IANA-NETBLOCK-\d{1,3}|NON-RIPE-NCC-MANAGED-ADDRESS-BLOCK|STUB-[\d-]{3,}SLASH\d{1,2})", val.strip()):
+				if re.match(r"^(APNIC-AP(-ERX)?$|ERX-NETBLOCK|(AFRINIC|ARIN|LACNIC|RIPE)-CIDR-BLOCK|IANA-NETBLOCK-\d{1,3}|NON-RIPE-NCC-MANAGED-ADDRESS-BLOCK|STUB-[\d-]{3,}SLASH\d{1,2})", val.strip()):
 					log.debug("Skipping record indicating historic/orphaned data: %s" % val.strip())
 					return
 
@@ -1399,9 +1583,9 @@ class CLI(object):
 			elif key == "geofeed":
 				inetnum["geofeed"] = val
 
-			# Parse geofeed when used as a remark
+			# Parse geofeed when used as a remark, which is not always being spelled the same
 			elif key == "remarks":
-				m = re.match(r"^(?:Geofeed)\s+(https://.*)", val)
+				m = re.match(r"^geofeed:?\s+(https://\S+)", val, re.IGNORECASE)
 				if m:
 					inetnum["geofeed"] = m.group(1)
 
@@ -1473,6 +1657,57 @@ class CLI(object):
 				source = excluded.source
 			""", "%s" % single_network, url, source,
 		)
+
+	def _parse_route_block(self, block, source_key):
+		network = None
+		geofeed = None
+
+		for line in block:
+			# Split line
+			key, val = split_line(line)
+
+			if key in ("route", "route6"):
+				try:
+					network = self._parse_route_network(val)
+				except ValueError:
+					log.warning("Could not parse route %s" % val)
+					return
+
+			# Parse the geofeed attribute
+			elif key == "geofeed":
+				geofeed = val
+
+			# Parse geofeed when used as a remark, which is not always being spelled the same
+			elif key in ("remarks", "descr"):
+				m = re.match(r"^geofeed:?\s+(https://\S+)", val, re.IGNORECASE)
+				if m:
+					geofeed = m.group(1)
+
+		# We only need route objects that refer to a Geofeed
+		if not network or not geofeed:
+			return
+
+		# Check the network for plausibility
+		if not self._check_parsed_network(network):
+			return
+
+		# The network of the route is what the Geofeed may contain
+		self._parse_geofeed(source_key, geofeed, network)
+
+	def _parse_route_network(self, val):
+		"""
+			Parses the network of a route, of which some have octets with
+			leading zeros, like 216.184.128.000/17
+		"""
+		try:
+			return ipaddress.ip_network(val, strict=False)
+		except ValueError:
+			address, slash, prefix = val.partition("/")
+
+			# Remove the leading zeros, which raises ValueError if this is not IPv4
+			address = ".".join("%s" % int(octet) for octet in address.split("."))
+
+			return ipaddress.ip_network("%s/%s" % (address, prefix), strict=False)
 
 	def _parse_org_block(self, block, source_key):
 		org = {}
@@ -1617,6 +1852,14 @@ class CLI(object):
 				DELETE FROM announcements WHERE family(network) = 4 AND network <<= '198.18.0.0/15';
 				DELETE FROM announcements WHERE family(network) = 4 AND network <<= '198.51.100.0/24';
 				DELETE FROM announcements WHERE family(network) = 4 AND network <<= '203.0.113.0/24';
+				DELETE FROM announcements WHERE family(network) = 6 AND network <<= '2001:2::/48';
+				DELETE FROM announcements WHERE family(network) = 6 AND network <<= '2001:db8::/32';
+				DELETE FROM announcements WHERE family(network) = 6 AND network <<= '3fff::/20';
+
+				-- DELETE Teredo (RFC 4380) and ORCHID (RFC 4843) address space, but nothing
+				-- else of 2001::/23, which also has networks that are being routed (e.g. AS112)
+				DELETE FROM announcements WHERE family(network) = 6 AND network <<= '2001::/32';
+				DELETE FROM announcements WHERE family(network) = 6 AND network <<= '2001:10::/28';
 
 				-- DELETE CGNAT address space (RFC 6598)
 				DELETE FROM announcements WHERE family(network) = 4 AND network <<= '100.64.0.0/10';
@@ -1944,6 +2187,10 @@ class CLI(object):
 								log.debug("Could not parse network: %s" % network)
 								continue
 
+							# Sanitize parsed networks...
+							if not self._check_parsed_network(network):
+								continue
+
 							# Strip any excess whitespace from country codes
 							country = country.strip()
 
@@ -1990,7 +2237,7 @@ class CLI(object):
 							WHERE geofeed_id = %s", geofeed.id)
 
 				# Catch any other errors and connection timeouts
-				except (http.client.InvalidURL, http.client.RemoteDisconnected, urllib.request.URLError, TimeoutError) as e:
+				except (http.client.HTTPException, OSError) as e:
 					log.debug("Could not fetch URL %s: %s" % (geofeed.url, e))
 
 					self.db.execute("UPDATE geofeeds SET status = %s, error = %s \
@@ -2036,6 +2283,10 @@ class CLI(object):
 							# Prevent that we overwrite all networks
 							if network.prefixlen == 0:
 								log.warning("Skipping %s: You cannot overwrite default" % network)
+								continue
+
+							# Sanitize parsed networks...
+							if not self._check_parsed_network(network):
 								continue
 
 							self.db.execute("""
@@ -2182,6 +2433,10 @@ class CLI(object):
 
 			# OCI IP Ranges
 			("OCI-IP-RANGES", self._import_oci_ip_ranges, "https://docs.oracle.com/en-us/iaas/tools/public_ip_ranges.json"),
+
+			# Cloudflare IP Ranges
+			("CLOUDFLARE-IPV4", self._import_cloudflare_ip_ranges, "https://www.cloudflare.com/ips-v4"),
+			("CLOUDFLARE-IPV6", self._import_cloudflare_ip_ranges, "https://www.cloudflare.com/ips-v6"),
 
 			# Spamhaus DROP
 			("SPAMHAUS-DROP",   self._import_spamhaus_drop, "https://www.spamhaus.org/drop/drop.txt"),
@@ -2488,6 +2743,52 @@ class CLI(object):
 					ON CONFLICT (network, source) DO NOTHING
 					""", "%s" % network, name, cc, is_anycast,
 				)
+
+	async def _import_cloudflare_ip_ranges(self, name, f):
+		"""
+			Imports the IP ranges of Cloudflare, which are all anycast
+		"""
+		# Count all networks
+		networks = 0
+
+		for line in iterate_over_lines(f):
+			# Ignore empty lines
+			if not line:
+				continue
+
+			# Parse the network
+			try:
+				network = ipaddress.ip_network(line)
+			except ValueError as e:
+				log.warning("%s: Could not parse network: %s - %s" % (name, line, e))
+				continue
+
+			# Sanitize parsed networks...
+			if not self._check_parsed_network(network):
+				continue
+
+			networks += 1
+
+			# Write to database
+			self.db.execute("""
+				INSERT INTO
+					network_feeds
+				(
+					network,
+					source,
+					is_anycast
+				)
+				VALUES
+				(
+					%s, %s, %s
+				)
+				ON CONFLICT (network, source) DO NOTHING
+				""", "%s" % network, name, True,
+			)
+
+		# Raise an exception if we could not import anything
+		if not networks:
+			raise RuntimeError("Received bogus feed %s with no data" % name)
 
 	async def _import_spamhaus_drop(self, name, f):
 		"""

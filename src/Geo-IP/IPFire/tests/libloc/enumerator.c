@@ -21,12 +21,6 @@
 #include <string.h>
 #include <syslog.h>
 
-#ifdef _WIN32
-  #include <ws2tcpip.h>
-#else
-  #include <sys/socket.h>
-#endif
-
 #include <libloc/libloc.h>
 #include <libloc/as.h>
 #include <libloc/as-list.h>

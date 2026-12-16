@@ -51,10 +51,6 @@ void loc_log(struct loc_ctx* ctx,
 		const char* format, ...) {
 	va_list args;
 
-#if defined(_WIN32) && 0
-	format = handle_m_format(format);
-#endif
-
 	va_start(args, format);
 	ctx->log.callback(ctx, ctx->log.data, priority, file, line, fn, format, args);
 	va_end(args);
@@ -68,11 +64,6 @@ static void log_stderr(struct loc_ctx* ctx, void* data,
 		int priority, const char* file, int line, const char* fn,
 		const char* format, va_list args) {
 	fprintf(stderr, "libloc: %s(): ", fn);
-
-#if defined(_WIN32) && 0
-	format = handle_m_format(format);
-#endif
-
 	vfprintf(stderr, format, args);
 }
 

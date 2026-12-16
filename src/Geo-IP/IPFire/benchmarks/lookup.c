@@ -292,7 +292,7 @@ static const char* file_name(const char* path) {
 //
 // How much of the database files is in memory?
 // The WIN32 version function of this is in 'src/win_misc.c' and exported
-// in libloc*.dll as 'loc_memory()'
+// in 'bin/libloc-[x64|x86].dll' as 'loc_memory()'
 //
 #if !defined(_WIN32)
 static void memory(const char* what, const char* path1, const char* path2) {

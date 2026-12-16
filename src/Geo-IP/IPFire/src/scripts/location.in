@@ -235,6 +235,8 @@ class CLI(object):
 		try:
 			db = location.Database(args.database)
 		except (FileNotFoundError, OSError) as e:
+			# This is raised if the database does not exist, and
+			# also if it is there, but we cannot make any sense of it.
 			# Allow continuing without a database
 			# But on Windows, the shared-mem area must be closed if we have a .db-file open.
 			if args.func == self.handle_update:
@@ -448,6 +450,13 @@ class CLI(object):
 				print(a)
 
 	def handle_update(self, db, ns):
+		# Without the public key, we cannot verify what we would download
+		try:
+			open(ns.public_key, "r").close()
+		except OSError as e:
+			log.error("Could not open the public key %s: %s" % (ns.public_key, e.strerror))
+			return 1
+
 		if ns.cron and db:
 			now = time.time()
 
@@ -483,16 +492,13 @@ class CLI(object):
 		d = location.downloader.Downloader()
 
 		# Try downloading a new database
-		if 0:
+		try:
 		   t = d.download(public_key=ns.public_key, timestamp=t, tmpdir=tmpdir)
-		else:
-		  try:
-		     t = d.download(public_key=ns.public_key, timestamp=t, tmpdir=tmpdir)
 
-		     # If no file could be downloaded, log a message
-		  except FileNotFoundError as e:
-		     log.error("Could not download a new database into '%s/%s'" % (tmpdir, t.name))
-		     return 1
+		   # If no file could be downloaded, log a message
+		except FileNotFoundError as e:
+		   log.error("Could not download a new database into '%s/%s'" % (tmpdir, t.name))
+		   return 1
 
 		# If we have not received a new file, there is nothing to do
 		if not t:

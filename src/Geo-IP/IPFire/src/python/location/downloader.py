@@ -112,72 +112,78 @@ class Downloader(object):
 			)
 
 		t = tempfile.NamedTemporaryFile(dir=tmpdir, delete=False)
-		with t:
-			# Try all mirrors
-			for mirror in self.mirrors:
-				# Prepare HTTP request
-				req = self._make_request(url, baseurl=mirror, headers=headers)
+		try:
+			with t:
+				# Try all mirrors
+				for mirror in self.mirrors:
+					# Prepare HTTP request
+					req = self._make_request(url, baseurl=mirror, headers=headers)
 
-				try:
-					with self._send_request(req) as res:
-						decompressor = lzma.LZMADecompressor()
-						print("Decompressing file: '%s'" % t.name)
+					try:
+						with self._send_request(req) as res:
+							decompressor = lzma.LZMADecompressor()
+							print("Decompressing file: '%s'" % t.name)
 
-						# Read all data
-						while True:
-							buf = res.read(1024)
-							if not buf:
-								break
+							# Read all data
+							while True:
+								buf = res.read(1024)
+								if not buf:
+									break
 
-							# Decompress data
-							buf = decompressor.decompress(buf)
-							if buf:
-								t.write(buf)
+								# Decompress data
+								buf = decompressor.decompress(buf)
+								if buf:
+									t.write(buf)
 
-					# Write all data to disk
-					t.flush()
+						# Write all data to disk
+						t.flush()
 
-				# Catch decompression errors
-				except lzma.LZMAError as e:
-					print("Could not decompress downloaded file: '%s', e: %s" % (t.name, e))
-					continue
-
-				except urllib.error.HTTPError as e:
-					# The file on the server was too old
-					if e.code == 304:
-						print("%s is serving an outdated database. Trying next mirror..." % mirror)
-
-					# Log any other HTTP errors
-					else:
-						print("%s reported: %s" % (mirror, e))
-
-					# Throw away any downloaded content and try again
-					# print("(1): truncating '%s'" % t.name)
-					t.truncate()
-
-				else:
-					# Check if the downloaded database is recent
-					if not self._check_database(t, public_key, timestamp):
-						print("Downloaded database is outdated. Trying next mirror...")
-
-						# Throw away the data and try again
-						# print("(2): truncating '%s'" % t.name)
-						t.truncate()
+					# Catch decompression errors
+					except lzma.LZMAError as e:
+						print("Could not decompress downloaded file: '%s', e: %s" % (t.name, e))
 						continue
 
-					if sys.platform != "win32":
-						# Make the file readable for everyone.
-						# Except for 'win32' which would create a read-only file.
-						os.chmod(t.name, stat.S_IRUSR|stat.S_IRGRP|stat.S_IROTH)
+					except urllib.error.HTTPError as e:
+						# The file on the server was too old
+						if e.code == 304:
+							print("%s is serving an outdated database. Trying next mirror..." % mirror)
 
-					# Return temporary file
-					return t
+						# Log any other HTTP errors
+						else:
+							print("%s reported: %s" % (mirror, e))
 
-		# Delete the temporary file after unsuccessful downloads
-		print("deleting '%s'" % t.name)
-		os.unlink(t.name)
+						# Throw away any downloaded content and try again
+						# print("(1): truncating '%s'" % t.name)
+						t.truncate()
 
-		raise FileNotFoundError(url)
+					else:
+						# Check if the downloaded database is recent
+						if not self._check_database(t, public_key, timestamp):
+							print("Downloaded database is outdated. Trying next mirror...")
+
+							# Throw away the data and try again
+							# print("(2): truncating '%s'" % t.name)
+							t.truncate()
+							continue
+
+						if sys.platform != "win32":
+							# Make the file readable for everyone.
+							# Except for 'win32' which would create a read-only file.
+							os.chmod(t.name, stat.S_IRUSR|stat.S_IRGRP|stat.S_IROTH)
+
+						# Return temporary file
+						return t
+
+			# Delete the temporary file after unsuccessful downloads
+			print("deleting '%s'" % t.name)
+			os.unlink(t.name)
+
+			raise FileNotFoundError(url)
+
+		# Delete the temporary file after any error, too
+		except BaseException:
+			os.unlink(t.name)
+			raise
 
 	def _check_database(self, f, public_key, timestamp=None):
 		"""

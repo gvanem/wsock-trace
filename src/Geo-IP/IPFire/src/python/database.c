@@ -20,7 +20,6 @@
 #include <libloc/as.h>
 #include <libloc/as-list.h>
 #include <libloc/database.h>
-//#include <libloc/private.h>
 
 #include "locationmodule.h"
 #include "as.h"
@@ -114,7 +113,6 @@ static PyObject* Database_verify(DatabaseObject* self, PyObject* args) {
 
 	// Verifying reads the entire database, and other threads can use it in the meantime
 	Py_BEGIN_ALLOW_THREADS
-
 	r = loc_database_verify(self->db, f);
 	fclose(f);
 	Py_END_ALLOW_THREADS

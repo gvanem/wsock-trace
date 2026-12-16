@@ -22,14 +22,6 @@
 #include <libloc/libloc.h>
 #include <libloc/private.h>
 
-#if 0
-  #define DWORD_HI(x)  ((uint64_t)(x) >> 32)
-  #define DWORD_LO(x)  ((x) & 0xffffffff)
-#else
-  #define DWORD_HI HIDWORD
-  #define DWORD_LO LODWORD
-#endif
-
 static SYSTEM_INFO si;
 
 /**
@@ -40,6 +32,7 @@ struct mmap_info {
        void  *map;   /* the value from 'MapViewOfFile()' */
        void  *rval;  /* the value we returned to caller of 'mmap()' */
      };
+
 static struct mmap_info mmap_storage [10];
 
 static void *mmap_remember (void *map, uint64_t offset);
@@ -95,7 +88,7 @@ void *mmap (void *address, size_t length, int protection, int flags, int fd, off
      map = MAP_FAILED;
   else
   {
-    map = MapViewOfFile (handle, access, DWORD_HI(pstart), DWORD_LO(pstart), (SIZE_T)psize);
+    map = MapViewOfFile (handle, access, HIDWORD(pstart), LODWORD(pstart), (SIZE_T)psize);
     CloseHandle (handle);
     if (!map)
        map = MAP_FAILED;
@@ -293,7 +286,7 @@ int loc_clock_gettime (int clk_id, struct timespec *tp)
   return (0);
 }
 
-void loc_memory (const char* what, const char* path1, const char* path2)
+void loc_memory (const char *what, const char *path1, const char *path2)
 {
   PROCESS_MEMORY_COUNTERS_EX pmc;
   long rss;

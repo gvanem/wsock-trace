@@ -17,7 +17,85 @@
 #                                                                             #
 ############################################################################--]]
 
-luaunit = require("luaunit")
+-- A minimal test harness, because luaunit is not available everywhere (and not for
+-- all Lua versions). It provides the subset of its API that is used below.
+luaunit = {}
+
+local function fail(message, ...)
+	error(string.format(message, ...), 3)
+end
+
+function luaunit.assertTrue(v)
+	if not v then fail("expected a true value, got %s", tostring(v)) end
+end
+
+function luaunit.assertIsTrue(v)
+	if v ~= true then fail("expected true, got %s", tostring(v)) end
+end
+
+function luaunit.assertIsFalse(v)
+	if v ~= false then fail("expected false, got %s", tostring(v)) end
+end
+
+function luaunit.assertNil(v)
+	if v ~= nil then fail("expected nil, got %s", tostring(v)) end
+end
+
+function luaunit.assertNotNil(v)
+	if v == nil then fail("expected a value, got nil") end
+end
+
+function luaunit.assertEquals(actual, expected)
+	if actual ~= expected then
+		fail("expected %s, got %s", tostring(expected), tostring(actual))
+	end
+end
+
+function luaunit.assertNotEquals(actual, expected)
+	if actual == expected then
+		fail("expected a value different from %s", tostring(expected))
+	end
+end
+
+function luaunit.assertIsString(v)
+	if type(v) ~= "string" then fail("expected a string, got %s", type(v)) end
+end
+
+function luaunit.assertIsTable(v)
+	if type(v) ~= "table" then fail("expected a table, got %s", type(v)) end
+end
+
+luaunit.LuaUnit = {}
+
+-- Runs all global functions called test_*, and returns the exit code
+function luaunit.LuaUnit.run()
+	local names = {}
+	local failed = 0
+
+	for name, value in pairs(_G) do
+		if type(value) == "function" and name:find("^test_") then
+			table.insert(names, name)
+		end
+	end
+
+	table.sort(names)
+
+	for _, name in ipairs(names) do
+		local ok, err = pcall(_G[name])
+		if not ok then
+			failed = failed + 1
+			print(string.format("FAIL %s: %s", name, tostring(err)))
+		end
+	end
+
+	print(string.format("Ran %d tests, %d failures", #names, failed))
+
+	if failed > 0 then
+		return 1
+	end
+
+	return 0
+end
 
 ENV_TEST_DATABASE    = os.getenv("TEST_DATABASE")
 ENV_TEST_SIGNING_KEY = os.getenv("TEST_SIGNING_KEY")
@@ -219,9 +297,14 @@ function test_list_networks()
 	db = location.Database.open(ENV_TEST_DATABASE)
 	luaunit.assertNotNil(db)
 
+	local count = 0
+
 	for network in db:list_networks() do
-		print(network, network:reverse_pointer())
+		network:reverse_pointer()
+		count = count + 1
 	end
+
+	luaunit.assertTrue(count > 0)
 end
 
 os.exit(luaunit.LuaUnit.run())

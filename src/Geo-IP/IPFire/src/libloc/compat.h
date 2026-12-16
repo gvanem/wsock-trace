@@ -68,6 +68,8 @@
         time_t tv_sec;   /* Seconds - >= 0 */
         long   tv_nsec;  /* Nanoseconds - [0, 999999999] */
     };
+
+    #define snprintf _snprintf
   #endif
 
   int asprintf  (char **buf, const char *fmt, ...);
@@ -132,6 +134,15 @@
   #endif    /* LIBLOC_PRIVATE */
 
 #endif      /* __APPLE__ */
+
+/*
+   Whoever converts anything from or into the byte order of the database
+   includes this header. glibc brings <endian.h> with its other headers,
+   but other C libraries (musl for example) don't.
+ */
+#ifdef HAVE_ENDIAN_H
+#include <endian.h>
+#endif
 
 #ifndef LIBLOC_NETERR
 #define LIBLOC_NETERR() strerror (errno)

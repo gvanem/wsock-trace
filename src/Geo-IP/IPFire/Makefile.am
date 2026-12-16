@@ -224,7 +224,8 @@ src_python__location_la_CFLAGS = \
 	$(PYTHON_CFLAGS) \
 	-Wno-cast-function-type \
 	-Wno-redundant-decls \
-	-Wno-strict-aliasing
+	-Wno-strict-aliasing \
+	-Wno-undef
 
 src_python__location_la_LDFLAGS = \
 	$(AM_LDFLAGS) \
@@ -318,13 +319,10 @@ EXTRA_DIST += \
 	src/perl/typemap
 
 build-perl: src/libloc.la
-	@mkdir -p $(builddir)/src/perl/{lib,t}
-	@test -e $(builddir)/src/perl/Location.xs || ln -s --relative $(srcdir)/src/perl/Location.xs $(builddir)/src/perl/
-	@test -e $(builddir)/src/perl/MANIFEST || ln -s --relative $(srcdir)/src/perl/MANIFEST $(builddir)/src/perl/
-	@test -e $(builddir)/src/perl/Makefile.PL || ln -s --relative $(srcdir)/src/perl/Makefile.PL $(builddir)/src/perl/
-	@test -e $(builddir)/src/perl/lib/Location.pm || ln -s --relative $(srcdir)/src/perl/lib/Location.pm $(builddir)/src/perl/lib/
-	@test -e $(builddir)/src/perl/t/Location.t || ln -s --relative $(srcdir)/src/perl/t/Location.t $(builddir)/src/perl/t/
-	@test -e $(builddir)/src/perl/typemap || ln -s --relative $(srcdir)/src/perl/typemap $(builddir)/src/perl/
+	@$(MKDIR_P) $(builddir)/src/perl/lib $(builddir)/src/perl/t
+	@for file in Location.xs MANIFEST Makefile.PL lib/Location.pm t/Location.t typemap; do \
+		test -e $(builddir)/src/perl/$$file || ln -s $(abs_srcdir)/src/perl/$$file $(builddir)/src/perl/$$file; \
+	done
 
 	cd $(builddir)/src/perl && $(PERL) Makefile.PL NO_PACKLIST=1 NO_PERLLOCAL=1 \
 		INSTALLDIRS=vendor \
@@ -334,8 +332,8 @@ build-perl: src/libloc.la
 
 .PHONY: check-perl
 check-perl: testdata.db build-perl
-	cd $(builddir)/src/perl && env $(BINDINGS_TEST_ENV) \
-		$(MAKE) LD_LIBRARY_PATH="$(abs_builddir)/src/.libs" test \
+	cd $(builddir)/src/perl && \
+		$(MAKE) FULLPERLRUN='env $(BINDINGS_TEST_ENV) "$(PERL)"' test \
 		database="../../$<" keyfile="$(abs_srcdir)/examples/public-key.pem"
 
 .PHONY: install-perl
@@ -352,6 +350,7 @@ uninstall-perl:
 	rm -vf \
 		$(DESTDIR)/@PERL_MODPATH@/Location.pm \
 		$(DESTDIR)/@PERL_MODPATH@/auto/Location/Location.so \
+		$(DESTDIR)/@PERL_MODPATH@/auto/Location/Location.bundle \
 		$(DESTDIR)/@PERL_MANPATH@/Location.3pm
 	-rmdir $(DESTDIR)/@PERL_MODPATH@/auto/Location
 
@@ -384,7 +383,7 @@ install-exec-hook:
 # libtool needs those files to find what it has installed, so that
 # we have to remove the libraries and modules ourselves.
 uninstall-hook:
-	rm -f "$(DESTDIR)$(libdir)"/libloc.so*
+	rm -f "$(DESTDIR)$(libdir)"/libloc.so* "$(DESTDIR)$(libdir)"/libloc*.dylib
 	rm -f "$(DESTDIR)$(pyexecdir)/_location.so"
 if ENABLE_LUA
 	rm -f "$(DESTDIR)$(luaexecdir)/location.so"
@@ -405,14 +404,15 @@ INSTALL_DIRS += \
 	$(systemdsystemunitdir)
 endif
 
-# The cron job is always being installed. It does nothing if systemd is
-# running, so that the database is also being updated on systems that have
-# the units, but that have been booted with something else.
+# The cron job is only being installed if there is no systemd timer which
+# would otherwise do the same thing.
+if !HAVE_SYSTEMD
 cron_daily_SCRIPTS = \
 	src/cron/location-update
 
 CLEANFILES += \
 	$(cron_daily_SCRIPTS)
+endif
 
 EXTRA_DIST += \
 	src/cron/location-update.in \
@@ -445,6 +445,25 @@ examples_c_lookup_SOURCES = \
 examples_c_lookup_LDADD = \
 	src/libloc.la
 
+# The benchmark only uses what libloc 0.9.19 already exported, so that it can
+# be built against older versions to compare them
+noinst_PROGRAMS += \
+	tests/benchmark
+
+tests_benchmark_SOURCES = \
+	tests/benchmark.c
+
+tests_benchmark_CFLAGS = \
+	$(AM_CFLAGS) \
+	-pthread
+
+tests_benchmark_LDFLAGS = \
+	$(AM_LDFLAGS) \
+	-pthread
+
+tests_benchmark_LDADD = \
+	src/libloc.la
+
 # ------------------------------------------------------------------------------
 
 TESTS_CFLAGS = \
@@ -466,10 +485,10 @@ TESTS_ENVIRONMENT = \
 	ABS_BUILDDIR="$(abs_builddir)" \
 	ABS_SRCDIR="$(abs_srcdir)"
 
-# Make the address sanitizer fail any test that leaks memory
-# and use libunwind for better stack traces
+# Make the address sanitizer fail any test that leaks memory (except on Darwin
+# where LeakSanitizer is not supported) and use libunwind for better stack traces
 TESTS_ENVIRONMENT += \
-	ASAN_OPTIONS=detect_leaks=1:fast_unwind_on_malloc=0
+	ASAN_OPTIONS=$(if $(filter Darwin,$(OS)),,detect_leaks=1:)fast_unwind_on_malloc=0
 
 TESTS = \
 	$(check_PROGRAMS) \
@@ -479,14 +498,18 @@ TESTS = \
 # Run the tests of the bindings with whatever environment their interpreter needs
 TEST_EXTENSIONS = .py .lua
 
+BINDINGS_TEST_ENV = \
+	LD_LIBRARY_PATH="$(abs_builddir)/src/.libs" \
+	DYLD_LIBRARY_PATH="$(abs_builddir)/src/.libs" \
+	@BINDINGS_TEST_ENV@
+
 PY_LOG_COMPILER = env $(BINDINGS_TEST_ENV) $(PYTHON)
-LUA_LOG_COMPILER = env $(BINDINGS_TEST_ENV)
+LUA_LOG_COMPILER = env $(BINDINGS_TEST_ENV) $(LUA)
 
 CLEANFILES += \
 	testdata.db
 
 testdata.db: examples/python/create-database.py src/python/_location.la
-	LD_LIBRARY_PATH="$(abs_builddir)/src/.libs" \
 	PYTHONPATH=$(abs_srcdir)/src/python:$(abs_builddir)/src/python/.libs \
 	ABS_SRCDIR="$(abs_srcdir)" \
 		env $(BINDINGS_TEST_ENV) $(PYTHON) $< $@
@@ -522,7 +545,8 @@ check_PROGRAMS = \
 	tests/libloc/signature \
 	tests/libloc/address \
 	tests/libloc/threads \
-	tests/libloc/reload
+	tests/libloc/reload \
+	tests/libloc/lookups
 
 tests_libloc_main_SOURCES = \
 	tests/libloc/main.c
@@ -644,6 +668,15 @@ tests_libloc_reload_LDFLAGS = \
 	-pthread
 
 tests_libloc_reload_LDADD = \
+	$(TESTS_LDADD)
+
+tests_libloc_lookups_SOURCES = \
+	tests/libloc/lookups.c
+
+tests_libloc_lookups_CFLAGS = \
+	$(TESTS_CFLAGS)
+
+tests_libloc_lookups_LDADD = \
 	$(TESTS_LDADD)
 
 tests_libloc_threads_SOURCES = \
@@ -1076,7 +1109,7 @@ XSLTPROC_COMMAND_MAN = \
 
 # Let XSLT find its source on Mac OS X
  ifeq ($(OS),Darwin)
-export XML_CATALOG_FILES = /usr/local/etc/xml/catalog
+export XML_CATALOG_FILES ?= $(firstword $(wildcard /usr/local/etc/xml/catalog /opt/homebrew/etc/xml/catalog))
  endif
 
 man/%.xml: man/%.txt man/asciidoc.conf
@@ -1125,12 +1158,20 @@ EXTRA_DIST += \
 	debian/libloc1.install \
 	debian/libloc1.symbols \
 	debian/libloc-dev.install \
+	debian/libloc-dev.manpages \
+	debian/liblocation-perl.install \
+	debian/liblocation-perl.manpages \
 	debian/location.install \
+	debian/location.manpages \
 	debian/location.postinst \
 	debian/location.postrm \
+	debian/location.preinst \
 	debian/lua-location.install \
+	debian/lua-location.manpages \
+	debian/not-installed \
 	debian/python3-location.examples \
 	debian/python3-location.install \
+	debian/python3-location.manpages \
 	debian/rules \
 	debian/source/format \
 	debian/watch

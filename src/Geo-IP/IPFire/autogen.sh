@@ -16,7 +16,7 @@ autoreconf --force --install --symlink
 intltoolize --force --automake
 
 libdir() {
-        echo $(cd $1/$(gcc -print-multi-os-directory); pwd)
+        echo $(cd $1/$(gcc -print-multi-os-directory 2>/dev/null); pwd)
 }
 
 args="--prefix=/usr \

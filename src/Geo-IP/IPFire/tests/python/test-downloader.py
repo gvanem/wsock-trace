@@ -17,8 +17,11 @@
 #                                                                             #
 ###############################################################################
 
+import http.server
+import lzma
 import os
 import socket
+import tempfile
 import threading
 import unittest
 
@@ -170,6 +173,79 @@ class Test(unittest.TestCase):
 		# And the next request is us again
 		req = downloader._make_request("https://location.example.org/")
 		self.assertEqual(req.get_header("User-agent"), "location/%s" % location.__version__)
+
+
+class Download(unittest.TestCase):
+	"""
+		Downloads the test database from a mirror of our own
+	"""
+	@classmethod
+	def setUpClass(cls):
+		path = os.path.join(os.environ["TEST_DATA_DIR"], "database.db")
+
+		with open(path, "rb") as f:
+			payload = lzma.compress(f.read(), preset=0)
+
+		class Handler(http.server.BaseHTTPRequestHandler):
+			def do_GET(self):
+				self.send_response(200)
+				self.send_header("Content-Length", str(len(payload)))
+				self.end_headers()
+				self.wfile.write(payload)
+
+			def log_message(self, *args):
+				pass
+
+		cls.server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+
+		cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+		cls.thread.start()
+
+	@classmethod
+	def tearDownClass(cls):
+		cls.server.shutdown()
+		cls.server.server_close()
+
+	def setUp(self):
+		self.tmpdir = tempfile.TemporaryDirectory()
+
+		# Remove any proxies that might be configured where the tests run
+		self.environ = dict(os.environ)
+
+		for key in list(os.environ):
+			if key.lower().endswith("_proxy"):
+				del os.environ[key]
+
+		self.downloader = location.downloader.Downloader(
+			mirrors=["http://127.0.0.1:%s/" % self.server.server_port],
+		)
+
+	def tearDown(self):
+		self.tmpdir.cleanup()
+
+		os.environ.clear()
+		os.environ.update(self.environ)
+
+	def test_download(self):
+		"""
+			The database is downloaded and left in the directory that we asked for
+		"""
+		key = os.environ["TEST_SIGNING_KEY"]
+
+		t = self.downloader.download(key, tmpdir=self.tmpdir.name)
+
+		self.assertEqual(os.listdir(self.tmpdir.name), [os.path.basename(t.name)])
+
+	def test_missing_public_key(self):
+		"""
+			Nothing must be left behind if the database cannot be verified
+		"""
+		key = os.path.join(self.tmpdir.name, "does-not-exist.pem")
+
+		with self.assertRaises(FileNotFoundError):
+			self.downloader.download(key, tmpdir=self.tmpdir.name)
+
+		self.assertEqual(os.listdir(self.tmpdir.name), [])
 
 
 if __name__ == "__main__":

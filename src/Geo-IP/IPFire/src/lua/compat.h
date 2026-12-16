@@ -20,7 +20,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 
-#if LUA_VERSION_RELEASE_NUM < 502
+#if LUA_VERSION_NUM < 502
 
 static inline void luaL_setmetatable(lua_State* L, const char* name) {
 	luaL_checkstack(L, 1, "not enough stack slots");
