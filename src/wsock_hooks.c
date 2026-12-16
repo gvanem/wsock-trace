@@ -91,7 +91,7 @@ static BOOL PASCAL hooked_ACCEPTEX (SOCKET      listen_sock,
   ENTER_CRIT();
   WSTRACE ("AcceptEx (%s, %s, ...) (ex-func) --> %s",
            socket_number(listen_sock), socket_number(accept_sock), get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -111,7 +111,7 @@ static BOOL PASCAL hooked_CONNECTEX (SOCKET                 s,
   if (g_cfg.dump_data && send_buf && (rc != SOCKET_ERROR || WSAERROR_PUSH() == ERROR_IO_PENDING))
      dump_data (send_buf, send_data_len);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -125,7 +125,7 @@ static BOOL PASCAL hooked_DISCONNECTEX (SOCKET      s,
   ENTER_CRIT();
   WSTRACE ("DisconnectEx (%s, ...) (ex-func) --> %s",
            socket_number(s), get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -143,7 +143,7 @@ static void PASCAL hooked_GETACCEPTEXSOCKADDRS (void             *out_buf,
                                 remote_sa, remote_sa_len);
   ENTER_CRIT();
   WSTRACE ("GetAcceptExSockaddr (...) (ex-func)");
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 }
 
 static BOOL PASCAL hooked_TRANSMITFILE (SOCKET                 s,
@@ -158,7 +158,7 @@ static BOOL PASCAL hooked_TRANSMITFILE (SOCKET                 s,
                                   ov, transmit_bufs, reserved);
   ENTER_CRIT();
   WSTRACE ("TransmitFile (%s, ...) (ex-func) --> %s", socket_number(s), get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -173,7 +173,7 @@ static BOOL PASCAL hooked_TRANSMITPACKETS (SOCKET                    s,
 
   ENTER_CRIT();
   WSTRACE ("TransmitPackets (%s, ...) (ex-func) --> %s", socket_number(s), get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -215,7 +215,7 @@ static INT PASCAL hooked_WSARECVMSG (SOCKET          s,
   WSTRACE ("WSARecvMsg (%s, 0x%p, ...) (ex-func) --> %s, recv: %s",
            socket_number(s), msg, get_error(rc, 0), recv);
 
-  if (rc != SOCKET_ERROR && !exclude_this)
+  if (rc != SOCKET_ERROR && !g_exclude_this)
   {
     C_printf ("~4%*src: %ld, msg->lpBuffers: 0x%p, msg->dwBufferCount: %lu~0\n",
               g_cfg.trace_indent+2, "", (long)rc, msg->lpBuffers, msg->dwBufferCount);
@@ -223,7 +223,7 @@ static INT PASCAL hooked_WSARECVMSG (SOCKET          s,
     dump_wsamsg (msg, rc);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   WSAERROR_POP();
   return (rc);
 }
@@ -246,10 +246,10 @@ static INT PASCAL hooked_WSASENDMSG (SOCKET        s,
   WSTRACE ("WSASendMsg (%s, 0x%p, %s, ...) (ex-func) --> %s, sent: %s",
            socket_number(s), msg, socket_flags(flags), get_error(rc, 0), sent);
 
-  if (rc != SOCKET_ERROR && !exclude_this)
+  if (rc != SOCKET_ERROR && !g_exclude_this)
      dump_wsamsg (msg, rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -264,7 +264,7 @@ static INT WSAAPI hooked_WSAPOLL (WSAPOLLFD *fdarray,
 
   ENTER_CRIT();
   WSTRACE ("WSAPoll (...) (ex-func) --> %s", get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 

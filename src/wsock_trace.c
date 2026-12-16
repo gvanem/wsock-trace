@@ -44,12 +44,13 @@
 int volatile cleaned_up = 0;
 int volatile startup_count = 0;
 
-static const char *ts_now = NULL;
-
-static bool    exclude_this = false;
-static fd_set *last_rd_fd = NULL;
-static fd_set *last_wr_fd = NULL;
-static fd_set *last_ex_fd = NULL;
+static const char *g_ts_now = NULL;
+static char        g_ts_buf  [40];   /* currently unused */
+static char        g_tid_buf [30];
+static bool        g_exclude_this = false;
+static fd_set     *g_last_rd_fd = NULL;
+static fd_set     *g_last_wr_fd = NULL;
+static fd_set     *g_last_ex_fd = NULL;
 
 static const char *socket_number (SOCKET s);
 static const char *get_caller (ULONG_PTR ret_addr, ULONG_PTR ebp);
@@ -60,6 +61,10 @@ static void        get_tcp_info_v1 (SOCKET s, TCP_INFO_v1 *info, int *err);
 static void        wstrace_printf (bool first_line,
                                    _Printf_format_string_ const char *fmt, ...)
                                    ATTR_PRINTF (2, 3);
+
+/* Compacted macro
+ */
+#define LEAVE_CRIT2()  LEAVE_CRIT(!g_exclude_this)
 
 #if defined(__clang__)
   static void test_get_caller (const void *from);
@@ -88,21 +93,21 @@ static void        wstrace_printf (bool first_line,
  *   `exclude_list` smartlist, the `!exclude_list_get("WSAStartup...", EXCL_FUNCTION)`
  *   returns `true`.
  */
-#define WSTRACE(fmt, ...)                                        \
-        do {                                                     \
-          exclude_this = true;                                   \
-          if (g_cfg.trace_level > 0 &&                           \
-              !exclude_list_get (fmt, EXCL_FUNCTION))            \
-          {                                                      \
-            exclude_this = false;                                \
-            wstrace_printf (true, "~1* ~3%s%s~5%s ~1",           \
-                            get_threadid (true),                 \
-                            ts_now ? ts_now : get_timestamp(),   \
-                            get_caller (GET_RET_ADDR(),          \
-                                        get_EBP()) );            \
-            wstrace_printf (false, fmt ".~0\n", ## __VA_ARGS__); \
-          }                                                      \
-          ts_now = NULL;                                         \
+#define WSTRACE(fmt, ...)                                          \
+        do {                                                       \
+          g_exclude_this = true;                                   \
+          if (g_cfg.trace_level > 0 &&                             \
+              !exclude_list_get (fmt, EXCL_FUNCTION))              \
+          {                                                        \
+            g_exclude_this = false;                                \
+            wstrace_printf (true, "~1* ~3%s%s~5%s ~1",             \
+                            get_threadid (true),                   \
+                            g_ts_now ? g_ts_now : get_timestamp(), \
+                            get_caller (GET_RET_ADDR(),            \
+                                        get_EBP()) );              \
+            wstrace_printf (false, fmt ".~0\n", ## __VA_ARGS__);   \
+          }                                                        \
+          g_ts_now = NULL;                                         \
         } while (0)
 
 #if defined(__clang__)
@@ -770,7 +775,7 @@ int WINAPI WSAStartup (WORD ver, WSADATA *data)
            loBYTE(data->wVersion), hiBYTE(data->wVersion), get_error(0, rc), details);
 
   WSLUA_HOOK (rc, wslua_WSAStartup(ver,data));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -792,7 +797,7 @@ int WINAPI WSACleanup (void)
   }
 
   WSLUA_HOOK (rc, wslua_WSACleanup());
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -805,7 +810,7 @@ int WINAPI WSAGetLastError (void)
 
   ENTER_CRIT();
   WSTRACE ("WSAGetLastError() --> %s", get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -816,7 +821,7 @@ void WINAPI WSASetLastError (int err)
 
   ENTER_CRIT();
   WSTRACE ("WSASetLastError (%s%s)", err ? "" : "0: ", get_error(err, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 }
 
 SOCKET WINAPI WSASocketA (int af, int type, int protocol, WSAPROTOCOL_INFOA *proto_info,
@@ -837,10 +842,10 @@ SOCKET WINAPI WSASocketA (int af, int type, int protocol, WSAPROTOCOL_INFOA *pro
            proto_info, group, wsasocket_flags_decode(flags),
            socket_or_error(rc));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('A', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -862,10 +867,10 @@ SOCKET WINAPI WSASocketW (int af, int type, int protocol, WSAPROTOCOL_INFOW *pro
            proto_info, group, wsasocket_flags_decode(flags),
            socket_or_error(rc));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('W', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -881,10 +886,10 @@ int WINAPI WSADuplicateSocketA (SOCKET s, DWORD process_id, WSAPROTOCOL_INFOA *p
   WSTRACE ("WSADuplicateSocketA (%s, proc-ID %lu, ...) --> %s",
            socket_number(s), process_id, get_error(rc, 0));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('A', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -900,10 +905,10 @@ int WINAPI WSADuplicateSocketW (SOCKET s, DWORD process_id, WSAPROTOCOL_INFOW *p
   WSTRACE ("WSADuplicateSocketW (%s, proc-ID %lu, ...) --> %s",
             socket_number(s), process_id, get_error(rc, 0));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('W', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -922,10 +927,10 @@ INT WINAPI WSAAddressToStringA (SOCKADDR          *address,
 
   WSTRACE ("WSAAddressToStringA(). --> %s", rc == 0 ? result_string : get_error(rc, 0));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('A', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -946,10 +951,10 @@ INT WINAPI WSAAddressToStringW (SOCKADDR          *address,
        WSTRACE ("WSAAddressToStringW(). --> %ws", result_string);
   else WSTRACE ("WSAAddressToStringW(). --> %s", get_error(rc, 0));
 
-  if (!exclude_this && g_cfg.dump_wsaprotocol_info)
+  if (!g_exclude_this && g_cfg.dump_wsaprotocol_info)
      dump_wsaprotocol_info ('W', proto_info, p_WSCGetProviderPath);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -969,7 +974,7 @@ INT WINAPI WSAStringToAddressA (char              *address_str,
   WSTRACE ("WSAStringToAddressA (\"%s\", %s, ...). --> %s",
            address_str, socket_family(address_fam), get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -989,7 +994,7 @@ INT WINAPI WSAStringToAddressW (wchar_t           *address_str,
   WSTRACE ("WSAStringToAddressW (L\"%ws\", %s, ...). --> %s",
            address_str, socket_family(address_fam), get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1039,7 +1044,7 @@ int WINAPI WSAIoctl (SOCKET s, DWORD code, void *vals, DWORD size_in,
     }
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1058,7 +1063,7 @@ int WINAPI WSAConnect (SOCKET s, const struct sockaddr *name, int namelen,
            caller_data, callee_data, socket_or_error(rc));
 
 #if 0
-  if (!exclude_this && rc == NO_ERROR && g_cfg.dump_data)
+  if (!g_exclude_this && rc == NO_ERROR && g_cfg.dump_data)
    {
      dump_wsabuf (caller_data, 1);
      dump_wsabuf (callee_data, 1);
@@ -1072,7 +1077,7 @@ int WINAPI WSAConnect (SOCKET s, const struct sockaddr *name, int namelen,
        cache_store_connect (addr);
 #endif
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1092,15 +1097,15 @@ BOOL WINAPI WSAConnectByNameA (SOCKET                s,
 
   CHECK_PTR (p_WSAConnectByNameA);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_WSAConnectByNameA) (s, node_name, service_name, local_addr_len, local_addr,
                                remote_addr_len, remote_addr, tv, reserved);
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByNameA", EXCL_FUNCTION));
-  if (!exclude_this)
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByNameA", EXCL_FUNCTION));
+  if (!g_exclude_this)
   {
     if (!tv)
          strcpy (tv_buf, "unspec");
@@ -1117,7 +1122,7 @@ BOOL WINAPI WSAConnectByNameA (SOCKET                s,
        cache_store_connect (addr);
 #endif
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1137,15 +1142,15 @@ BOOL WINAPI WSAConnectByNameW (SOCKET               s,
 
   CHECK_PTR (p_WSAConnectByNameW);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_WSAConnectByNameW) (s, node_name, service_name, local_addr_len, local_addr,
                                remote_addr_len, remote_addr, tv, reserved);
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByNameW", EXCL_FUNCTION));
-  if (!exclude_this)
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByNameW", EXCL_FUNCTION));
+  if (!g_exclude_this)
   {
     if (!tv)
          strcpy (tv_buf, "unspec");
@@ -1162,7 +1167,7 @@ BOOL WINAPI WSAConnectByNameW (SOCKET               s,
        cache_store_connect (addr);
 #endif
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1181,15 +1186,15 @@ BOOL WINAPI WSAConnectByList (SOCKET                s,
 
   CHECK_PTR (p_WSAConnectByList);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_WSAConnectByList) (s, socket_addr_list, local_addr_len, local_addr,
                               remote_addr_len, remote_addr, tv, reserved);
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByList", EXCL_FUNCTION));
-  if (!exclude_this)
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAConnectByList", EXCL_FUNCTION));
+  if (!g_exclude_this)
   {
     if (!tv)
          strcpy (tv_buf, "unspec");
@@ -1206,7 +1211,7 @@ BOOL WINAPI WSAConnectByList (SOCKET                s,
        cache_store_connect (addr);
 #endif
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1221,7 +1226,7 @@ WSAEVENT WINAPI WSACreateEvent (void)
 
   WSTRACE ("WSACreateEvent() --> 0x%" ADDR_FMT, ADDR_CAST(ev));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (ev);
 }
 
@@ -1236,7 +1241,7 @@ BOOL WINAPI WSASetEvent (WSAEVENT ev)
 
   WSTRACE ("WSASetEvent (0x%" ADDR_FMT ") --> %s", ADDR_CAST(ev), get_error(!rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1251,7 +1256,7 @@ BOOL WINAPI WSACloseEvent (WSAEVENT ev)
 
   WSTRACE ("WSACloseEvent (0x%" ADDR_FMT ") --> %s", ADDR_CAST(ev), get_error(!rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1266,7 +1271,7 @@ BOOL WINAPI WSAResetEvent (WSAEVENT ev)
 
   WSTRACE ("WSAResetEvent (0x%" ADDR_FMT ") --> %s", ADDR_CAST(ev), get_error(!rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1282,7 +1287,7 @@ int WINAPI WSAEventSelect (SOCKET s, WSAEVENT ev, long net_ev)
   WSTRACE ("WSAEventSelect (%s, 0x%" ADDR_FMT ", %s) --> %s",
            socket_number(s), ADDR_CAST(ev), event_bits_decode(net_ev), get_error(rc == SOCKET_ERROR, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1298,7 +1303,7 @@ int WINAPI WSAAsyncSelect (SOCKET s, HWND wnd, unsigned int msg, long net_ev)
   WSTRACE ("WSAAsyncSelect (%s, 0x%" ADDR_FMT ", %u, %s) --> %s",
            socket_number(s), ADDR_CAST(wnd), msg, event_bits_decode(net_ev), get_error(rc == SOCKET_ERROR, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1334,7 +1339,7 @@ SOCKET WINAPI WSAAccept (SOCKET s, struct sockaddr *addr, int *addr_len,
            socket_number(s), INET_addr_sockaddr(addr),
            condition, (const void*)callback_data, socket_or_error(rc));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries_sockaddr (addr);
@@ -1349,7 +1354,7 @@ SOCKET WINAPI WSAAccept (SOCKET s, struct sockaddr *addr, int *addr_len,
        dump_DNSBL_sockaddr (addr);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1363,15 +1368,15 @@ int WINAPI __WSAFDIsSet (SOCKET s, fd_set *fd)
 
   ENTER_CRIT();
 
-  if (fd == last_rd_fd)
+  if (fd == g_last_rd_fd)
        WSTRACE ("FD_ISSET (%u, \"rd fd_set\") --> %d", _s, rc);
-  else if (fd == last_wr_fd)
+  else if (fd == g_last_wr_fd)
        WSTRACE ("FD_ISSET (%u, \"wr fd_set\") --> %d", _s, rc);
-  else if (fd == last_ex_fd)
+  else if (fd == g_last_ex_fd)
        WSTRACE ("FD_ISSET (%u, \"ex fd_set\") --> %d", _s, rc);
   else WSTRACE ("FD_ISSET (%u, 0x%p) --> %d", _s, fd, rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1400,7 +1405,7 @@ SOCKET WINAPI accept (SOCKET s, struct sockaddr *addr, int *addr_len)
            rc == INVALID_SOCKET ? ptr_or_error(addr) : INET_addr_sockaddr(addr),
            socket_or_error(rc));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries_sockaddr (addr);
@@ -1415,7 +1420,7 @@ SOCKET WINAPI accept (SOCKET s, struct sockaddr *addr, int *addr_len)
        dump_DNSBL_sockaddr (addr);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1439,7 +1444,7 @@ int WINAPI bind (SOCKET s, const struct sockaddr *addr, int addr_len)
              socket_number(s), INET_addr_sockaddr(addr), get_error(rc, 0));
   }
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries_sockaddr (addr);
@@ -1454,7 +1459,7 @@ int WINAPI bind (SOCKET s, const struct sockaddr *addr, int addr_len)
        dump_DNSBL_sockaddr (addr);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1491,7 +1496,7 @@ int WINAPI closesocket (SOCKET s)
   if (g_cfg.dump_tcpinfo && rc2 != -1)
      dump_tcp_info_v0 (&info, rc2);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1512,7 +1517,7 @@ int WINAPI connect (SOCKET s, const struct sockaddr *addr, int addr_len)
   /* We want the timestamp for when connect() was called.
    * Not the timestamp for when connect() returned.
    */
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_connect) (s, addr, addr_len);
 
@@ -1530,7 +1535,7 @@ int WINAPI connect (SOCKET s, const struct sockaddr *addr, int addr_len)
              socket_family(sa->sin_family), get_error(rc, 0));
   }
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     WSAERROR_PUSH();
 
@@ -1555,7 +1560,7 @@ int WINAPI connect (SOCKET s, const struct sockaddr *addr, int addr_len)
 
     WSAERROR_POP();
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1575,7 +1580,7 @@ int WINAPI ioctlsocket (SOCKET s, long opt, u_long *argp)
   WSTRACE ("ioctlsocket (%s, %s, %s) --> %s",
            socket_number(s), ioctlsocket_cmd_name(opt), arg, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1598,14 +1603,14 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
 
   ENTER_CRIT();
 
-  /* Set the global and local 'exclude_this' values
+  /* Set the global and local 'g_exclude_this' values
    */
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("select", EXCL_FUNCTION));
-  _exclude_this = exclude_this;
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("select", EXCL_FUNCTION));
+  _exclude_this = g_exclude_this;
 
   if (!_exclude_this)
   {
-    ts_now = strcpy (ts_buf, get_timestamp());
+    g_ts_now = strcpy (ts_buf, get_timestamp());
 
     if (!tv)
          strcpy (tv_buf, "unspec");
@@ -1627,7 +1632,6 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
          ex_copy = copy_fd_set_to (alloca(sz), ex_fd);
     }
   }
-
   LEAVE_CRIT (0);
 
   /**
@@ -1655,9 +1659,9 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
 
   /* Remember last 'fd_set' for printing their types in FD_ISSET().
    */
-  last_rd_fd = rd_fd;
-  last_wr_fd = wr_fd;
-  last_ex_fd = ex_fd;
+  g_last_rd_fd = rd_fd;
+  g_last_wr_fd = wr_fd;
+  g_last_ex_fd = ex_fd;
 
   if (!_exclude_this)
   {
@@ -1667,7 +1671,7 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
      */
     wstrace_printf (true, "~1* ~3%s%s~5%s: ~1",
                     get_threadid(true), ts_buf, get_caller(GET_RET_ADDR(), get_EBP()));
-    ts_now = NULL;
+    g_ts_now = NULL;
 
     wstrace_printf (false, "select (n=%d, %s, %s, %s, {%s}) --> (rc=%d) %s.~0\n",
                     nfds,
@@ -1689,7 +1693,7 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
     }
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.select_delay)
      SleepEx (g_cfg.select_delay, FALSE);
@@ -1708,7 +1712,7 @@ int WINAPI gethostname (char *buf, int buf_len)
 
   WSTRACE ("gethostname (0x%p, %d) --> \"%.*s\", %s", buf, buf_len, buf_len, buf, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1723,7 +1727,7 @@ int WINAPI GetHostNameW (wchar_t *buf, int buf_len)
 
   WSTRACE ("GetHostNameW (0x%p, %d) --> \"%.*S\", %s", buf, buf_len, buf_len, buf, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1738,7 +1742,7 @@ int WINAPI listen (SOCKET s, int backlog)
 
   WSTRACE ("listen (%s, %d) --> %s", socket_number(s), backlog, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -1751,7 +1755,7 @@ int WINAPI recv (SOCKET s, char *buf, int buf_len, int flags)
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("recv", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("recv", EXCL_FUNCTION));
 
   if (rc >= 0)
   {
@@ -1762,7 +1766,7 @@ int WINAPI recv (SOCKET s, char *buf, int buf_len, int flags)
   else
     g_data.counts.recv_errors++;
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res[100];
 
@@ -1780,7 +1784,7 @@ int WINAPI recv (SOCKET s, char *buf, int buf_len, int flags)
   if (g_cfg.PCAP.enable && rc > 0 && !(flags & MSG_PEEK))
      write_pcap_packet (s, buf, rc, false);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -1797,7 +1801,7 @@ int WINAPI recvfrom (SOCKET s, char *buf, int buf_len, int flags, struct sockadd
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("recvfrom", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("recvfrom", EXCL_FUNCTION));
 
   if (rc >= 0)
   {
@@ -1808,7 +1812,7 @@ int WINAPI recvfrom (SOCKET s, char *buf, int buf_len, int flags, struct sockadd
   else
     g_data.counts.recv_errors++;
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res[100];
 
@@ -1844,7 +1848,7 @@ int WINAPI recvfrom (SOCKET s, char *buf, int buf_len, int flags, struct sockadd
   if (g_cfg.PCAP.enable && rc > 0 && !(flags & MSG_PEEK))
      write_pcap_packet (s, buf, rc, false);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -1861,13 +1865,13 @@ int WINAPI send (SOCKET s, const char *buf, int buf_len, int flags)
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("send", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("send", EXCL_FUNCTION));
 
   if (rc >= 0)
        g_data.counts.send_bytes += rc;
   else g_data.counts.send_errors++;
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res[100];
 
@@ -1885,7 +1889,7 @@ int WINAPI send (SOCKET s, const char *buf, int buf_len, int flags)
   if (g_cfg.PCAP.enable && rc > 0)
      write_pcap_packet (s, buf, rc, true);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.send_delay)
      SleepEx (g_cfg.send_delay, FALSE);
@@ -1902,13 +1906,13 @@ int WINAPI sendto (SOCKET s, const char *buf, int buf_len, int flags, const stru
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("sendto", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("sendto", EXCL_FUNCTION));
 
   if (rc >= 0)
        g_data.counts.send_bytes += rc;
   else g_data.counts.send_errors++;
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res[100];
 
@@ -1933,7 +1937,7 @@ int WINAPI sendto (SOCKET s, const char *buf, int buf_len, int flags, const stru
   if (g_cfg.PCAP.enable && rc > 0)
      write_pcap_packet (s, buf, rc, true);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.send_delay)
      SleepEx (g_cfg.send_delay, FALSE);
@@ -2018,13 +2022,13 @@ int WINAPI WSARecv (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecv", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecv", EXCL_FUNCTION));
   size = bufs->len * num_bufs;
 
   if (rc == NO_ERROR)
      handle_recv_overlapped (s, ov, &size);
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char        res [100];
     char        nbytes [20];
@@ -2048,7 +2052,7 @@ int WINAPI WSARecv (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
   if (g_cfg.PCAP.enable)
      write_pcap_packetv (s, bufs, num_bufs, false);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -2068,13 +2072,13 @@ int WINAPI WSARecvFrom (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecvFrom", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecvFrom", EXCL_FUNCTION));
   size = bufs->len * num_bufs;
 
   if (rc == NO_ERROR)
      handle_recv_overlapped (s, ov, &size);
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char        res [100];
     char        nbytes [20];
@@ -2099,7 +2103,7 @@ int WINAPI WSARecvFrom (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes
   if (g_cfg.PCAP.enable)
      write_pcap_packetv (s, bufs, num_bufs, false);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -2116,13 +2120,13 @@ int WINAPI WSARecvEx (SOCKET s, char *buf, int buf_len, int *flags)
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecvEx", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSARecvEx", EXCL_FUNCTION));
 
   if (rc >= 0)
        g_data.counts.recv_bytes += rc;
   else g_data.counts.recv_errors++;
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char  res [100];
     const char *flg = flags ? socket_flags(*flags) : "NULL";
@@ -2141,7 +2145,7 @@ int WINAPI WSARecvEx (SOCKET s, char *buf, int buf_len, int *flags)
   if (g_cfg.PCAP.enable && rc > 0)
      write_pcap_packet (s, buf, rc, false);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -2161,10 +2165,10 @@ int WINAPI WSARecvDisconnect (SOCKET s, WSABUF *disconnect_data)
   WSTRACE ("WSARecvDisconnect (%s, 0x%p) --> %s",
            socket_number(s), disconnect_data, get_error(rc, 0));
 
-  if (!exclude_this && rc == NO_ERROR && g_cfg.dump_data)
+  if (!g_exclude_this && rc == NO_ERROR && g_cfg.dump_data)
      dump_data (disconnect_data->buf, disconnect_data->len);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.recv_delay)
      SleepEx (g_cfg.recv_delay, FALSE);
@@ -2190,9 +2194,9 @@ int WINAPI WSASend (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
     g_data.counts.send_bytes += count_wsabuf (bufs, num_bufs);
   }
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASend", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASend", EXCL_FUNCTION));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res [100];
     char nbytes [20];
@@ -2217,7 +2221,7 @@ int WINAPI WSASend (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
   if (g_cfg.PCAP.enable)
      write_pcap_packetv (s, bufs, num_bufs, true);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.send_delay)
      SleepEx (g_cfg.send_delay, FALSE);
@@ -2244,9 +2248,9 @@ int WINAPI WSASendTo (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
     g_data.counts.send_bytes += count_wsabuf (bufs, num_bufs);
   }
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASendTo", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASendTo", EXCL_FUNCTION));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res [100];
     char nbytes [20];
@@ -2283,7 +2287,7 @@ int WINAPI WSASendTo (SOCKET s, WSABUF *bufs, DWORD num_bufs, DWORD *num_bytes,
   if (g_cfg.PCAP.enable)
      write_pcap_packetv (s, bufs, num_bufs, true);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.send_delay)
      SleepEx (g_cfg.send_delay, FALSE);
@@ -2301,9 +2305,9 @@ int WINAPI WSASendMsg (SOCKET s, WSAMSG *msg, DWORD flags, DWORD *num_bytes,
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASendMsg", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSASendMsg", EXCL_FUNCTION));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char res [100];
     char sent [20] = "?";
@@ -2316,7 +2320,7 @@ int WINAPI WSASendMsg (SOCKET s, WSAMSG *msg, DWORD flags, DWORD *num_bytes,
     dump_wsamsg (msg, rc);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2351,7 +2355,7 @@ BOOL WINAPI WSAGetOverlappedResult (SOCKET s, WSAOVERLAPPED *ov, DWORD *transfer
     *transferred = bytes;
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2372,10 +2376,10 @@ int WINAPI WSAEnumNetworkEvents (SOCKET s, WSAEVENT ev, WSANETWORKEVENTS *events
   WSTRACE ("WSAEnumNetworkEvents (%s, 0x%" ADDR_FMT ", 0x%" ADDR_FMT ") --> %s",
            socket_number(s), ADDR_CAST(ev), ADDR_CAST(events), get_error(rc, 0));
 
-  if (rc == 0 && !exclude_this && do_it)
+  if (rc == 0 && !g_exclude_this && do_it)
      dump_events (&in_events, events);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2401,7 +2405,7 @@ int WINAPI WSAEnumProtocolsA (int *protocols, WSAPROTOCOL_INFOA *proto_info, DWO
 
   WSTRACE ("WSAEnumProtocolsA() --> %s", p);
 
-  if (do_it && rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+  if (do_it && rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
   {
     for (i = 0; i < rc; i++)
     {
@@ -2411,7 +2415,7 @@ int WINAPI WSAEnumProtocolsA (int *protocols, WSAPROTOCOL_INFOA *proto_info, DWO
     }
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2434,7 +2438,7 @@ int WINAPI WSAEnumProtocolsW (int *protocols, WSAPROTOCOL_INFOW *proto_info, DWO
 
   WSTRACE ("WSAEnumProtocolsW() --> %s", p);
 
-  if (do_it && rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+  if (do_it && rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
   {
     for (i = 0; i < rc; i++)
     {
@@ -2444,7 +2448,7 @@ int WINAPI WSAEnumProtocolsW (int *protocols, WSAPROTOCOL_INFOW *proto_info, DWO
     }
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2455,7 +2459,7 @@ int WINAPI WSAEnumNameSpaceProvidersA (DWORD *buf_len, WSANAMESPACE_INFOA *provi
   int   i, rc, do_it = (g_cfg.trace_level > 0 && g_cfg.dump_namespace_providers);
 
   CHECK_PTR (p_WSAEnumNameSpaceProvidersA);
-  exclude_this = true;
+  g_exclude_this = true;
   rc = (*p_WSAEnumNameSpaceProvidersA) (buf_len, provider_buf);
 
   ENTER_CRIT();
@@ -2468,13 +2472,13 @@ int WINAPI WSAEnumNameSpaceProvidersA (DWORD *buf_len, WSANAMESPACE_INFOA *provi
 
     WSTRACE ("WSAEnumNameSpaceProvidersA (%lu, 0x%p) --> %s", buf_len_in, provider_buf, p);
 
-    if (rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+    if (rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
     {
       for (i = 0; i < rc; i++)
           dump_wsanamespace_infoA (provider_buf, i);
     }
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2486,7 +2490,7 @@ int WINAPI WSAEnumNameSpaceProvidersW (DWORD *buf_len, WSANAMESPACE_INFOW *provi
   int         i, rc, do_it = (g_cfg.trace_level > 0 && g_cfg.dump_namespace_providers);
 
   CHECK_PTR (p_WSAEnumNameSpaceProvidersW);
-  exclude_this = true;
+  g_exclude_this = true;
   rc = (*p_WSAEnumNameSpaceProvidersW) (buf_len, provider_buf);
 
   ENTER_CRIT();
@@ -2499,13 +2503,13 @@ int WINAPI WSAEnumNameSpaceProvidersW (DWORD *buf_len, WSANAMESPACE_INFOW *provi
 
     WSTRACE ("WSAEnumNameSpaceProvidersW (%lu, 0x%p) --> %s", buf_len_in, provider_buf, p);
 
-    if (rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+    if (rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
     {
       for (i = 0; i < rc; i++)
           dump_wsanamespace_infoW (provider_buf, i);
     }
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2516,7 +2520,7 @@ int WINAPI WSAEnumNameSpaceProvidersExA (DWORD *buf_len, WSANAMESPACE_INFOEXA *p
   int   i, rc, do_it = (g_cfg.trace_level > 0 && g_cfg.dump_namespace_providers);
 
   CHECK_PTR (p_WSAEnumNameSpaceProvidersExA);
-  exclude_this = true;
+  g_exclude_this = true;
   rc = (*p_WSAEnumNameSpaceProvidersExA) (buf_len, provider_buf);
 
   ENTER_CRIT();
@@ -2529,13 +2533,13 @@ int WINAPI WSAEnumNameSpaceProvidersExA (DWORD *buf_len, WSANAMESPACE_INFOEXA *p
 
     WSTRACE ("WSAEnumNameSpaceProvidersExA (%lu, 0x%p) --> %s", buf_len_in, provider_buf, p);
 
-    if (rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+    if (rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
     {
       for (i = 0; i < rc; i++)
           dump_wsanamespace_infoExA (provider_buf, i);
     }
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2546,7 +2550,7 @@ int WINAPI WSAEnumNameSpaceProvidersExW (DWORD *buf_len, WSANAMESPACE_INFOEXW *p
   int   i, rc, do_it = (g_cfg.trace_level > 0 && g_cfg.dump_namespace_providers);
 
   CHECK_PTR (p_WSAEnumNameSpaceProvidersExW);
-  exclude_this = true;
+  g_exclude_this = true;
   rc = (*p_WSAEnumNameSpaceProvidersExW) (buf_len, provider_buf);
 
   ENTER_CRIT();
@@ -2559,13 +2563,13 @@ int WINAPI WSAEnumNameSpaceProvidersExW (DWORD *buf_len, WSANAMESPACE_INFOEXW *p
 
     WSTRACE ("WSAEnumNameSpaceProvidersExW (%lu, 0x%p) --> %s", buf_len_in, provider_buf, p);
 
-    if (rc != SOCKET_ERROR && rc > 0 && !exclude_this)
+    if (rc != SOCKET_ERROR && rc > 0 && !g_exclude_this)
     {
       for (i = 0; i < rc; i++)
           dump_wsanamespace_infoExW (provider_buf, i);
     }
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2580,7 +2584,7 @@ int WINAPI WSACancelBlockingCall (void)
 
   WSTRACE ("WSACancelBlockingCall() --> %s", get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2597,9 +2601,9 @@ int WINAPI WSAPoll (LPWSAPOLLFD fd_array, ULONG fds, int timeout_ms)
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAPoll", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAPoll", EXCL_FUNCTION));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     strcpy (ts_buf, get_timestamp());
     if (fd_array)
@@ -2613,7 +2617,7 @@ int WINAPI WSAPoll (LPWSAPOLLFD fd_array, ULONG fds, int timeout_ms)
 
   rc = (*p_WSAPoll) (fd_array, fds, timeout_ms);
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char ms_buf [20];
 
@@ -2647,7 +2651,7 @@ int WINAPI WSAPoll (LPWSAPOLLFD fd_array, ULONG fds, int timeout_ms)
     C_puts ("~0");
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 
   if (g_cfg.poll_delay)
      SleepEx (g_cfg.poll_delay, FALSE);
@@ -2689,9 +2693,9 @@ DWORD WINAPI WSAWaitForMultipleEvents (DWORD           num_ev,
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAWaitForMultipleEvents", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("WSAWaitForMultipleEvents", EXCL_FUNCTION));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     char  buf [50];
     char  time [20]  = "WSA_INFINITE";
@@ -2724,7 +2728,7 @@ DWORD WINAPI WSAWaitForMultipleEvents (DWORD           num_ev,
        overlap_recall_all (ev);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2741,7 +2745,7 @@ int WINAPI setsockopt (SOCKET s, int level, int opt, const char *opt_val, int op
            socket_number(s), socklevel_name(level), sockopt_name(level, opt),
            sockopt_value(level, opt, opt_val, opt_len), opt_len, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2760,7 +2764,7 @@ int WINAPI getsockopt (SOCKET s, int level, int opt, char *opt_val, int *opt_len
            sockopt_value(level, opt, opt_val, _opt_len),
            _opt_len, get_error(rc, 0));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (level == SOL_SOCKET && g_cfg.dump_wsaprotocol_info)
     {
@@ -2781,7 +2785,7 @@ int WINAPI getsockopt (SOCKET s, int level, int opt, char *opt_val, int *opt_len
     }
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2796,7 +2800,7 @@ int WINAPI shutdown (SOCKET s, int how)
 
   WSTRACE ("shutdown (%s, %d) --> %s", socket_number(s), how, get_error(rc, 0));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2816,7 +2820,7 @@ SOCKET WINAPI socket (int family, int type, int protocol)
            socket_family(family), socket_type(type), protocol_name(protocol),
            socket_or_error(rc));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2832,10 +2836,10 @@ struct servent *WINAPI getservbyport (int port, const char *proto)
   WSTRACE ("getservbyport (%d, \"%s\") --> %s",
            swap16(port), proto, ptr_or_error(rc));
 
-  if (rc && !exclude_this && g_cfg.dump_servent)
+  if (rc && !g_exclude_this && g_cfg.dump_servent)
      dump_servent (rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2851,10 +2855,10 @@ struct servent *WINAPI getservbyname (const char *serv, const char *proto)
   WSTRACE ("getservbyname (\"%s\", \"%s\") --> %s",
            serv, proto, ptr_or_error(rc));
 
-  if (rc && !exclude_this && g_cfg.dump_servent)
+  if (rc && !g_exclude_this && g_cfg.dump_servent)
      dump_servent (rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2869,10 +2873,10 @@ struct hostent *WINAPI gethostbyname (const char *name)
 
   WSTRACE ("gethostbyname (\"%s\") --> %s", name, ptr_or_error(rc));
 
-  if (rc && !exclude_this && g_cfg.dump_hostent)
+  if (rc && !g_exclude_this && g_cfg.dump_hostent)
      dump_hostent (name, rc);
 
-  if (rc && !exclude_this)
+  if (rc && !g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries (rc->h_addrtype, (const char**)rc->h_addr_list);
@@ -2886,7 +2890,7 @@ struct hostent *WINAPI gethostbyname (const char *name)
     if (g_cfg.DNSBL.enable)
        dump_DNSBL (rc->h_addrtype, (const char**)rc->h_addr_list);
   }
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2902,7 +2906,7 @@ struct hostent *WINAPI gethostbyaddr (const char *addr, int len, int type)
   WSTRACE ("gethostbyaddr (%s, %d, %s) --> %s",
            INET_addr_ntop2(type, addr), len, socket_family(type), ptr_or_error(rc));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     const char *a[2];
 
@@ -2944,7 +2948,7 @@ struct hostent *WINAPI gethostbyaddr (const char *addr, int len, int type)
     WSAERROR_POP();
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2957,7 +2961,7 @@ u_short WINAPI htons (u_short x)
 
   ENTER_CRIT();
   WSTRACE ("htons (%u) --> %u", x, rc);
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2970,7 +2974,7 @@ u_short WINAPI ntohs (u_short x)
 
   ENTER_CRIT();
   WSTRACE ("ntohs (%u) --> %u", x, rc);
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2983,7 +2987,7 @@ u_long WINAPI htonl (u_long x)
 
   ENTER_CRIT();
   WSTRACE ("htonl (%lu) --> %lu", x, rc);
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -2996,7 +3000,7 @@ u_long WINAPI ntohl (u_long x)
 
   ENTER_CRIT();
   WSTRACE ("ntohl (%lu) --> %lu", x, rc);
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3008,7 +3012,7 @@ int WINAPI WSAHtons (SOCKET s, u_short value, u_short *result)
   rc = (*p_WSAHtons) (s, value, result);
   ENTER_CRIT();
   WSTRACE ("WSAHtons (%u, %u, %u) --> %s", (u_int)s, value, *result, get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3020,7 +3024,7 @@ int WINAPI WSANtohs (SOCKET s, u_short value, u_short *result)
   rc = (*p_WSANtohs) (s, value, result);
   ENTER_CRIT();
   WSTRACE ("WSANtohs (%u, %u, %u) --> %s", (u_int)s, value, *result, get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3032,7 +3036,7 @@ int WINAPI WSAHtonl (SOCKET s, u_long value, u_long *result)
   rc = (*p_WSAHtonl) (s, value, result);
   ENTER_CRIT();
   WSTRACE ("WSAHtonl (%u, %lu, %lu) --> %s", (u_int)s, value, *result, get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3044,7 +3048,7 @@ int WINAPI WSANtohl (SOCKET s, u_long value, u_long *result)
   rc = (*p_WSANtohl) (s, value, result);
   ENTER_CRIT();
   WSTRACE ("WSANtohl (%u, %lu, %lu) --> %s", (u_int)s, value, *result, get_error(rc, 0));
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3057,7 +3061,7 @@ DWORD WINAPI inet_addr (const char *addr)
 
   ENTER_CRIT();
   WSTRACE ("inet_addr (\"%s\") --> %lu", addr, rc);
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3076,7 +3080,7 @@ char * WINAPI inet_ntoa (struct in_addr addr)
            addr.S_un.S_un_b.s_b3,
            addr.S_un.S_un_b.s_b4, rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3092,7 +3096,7 @@ int WINAPI getpeername (SOCKET s, struct sockaddr *name, int *name_len)
   WSTRACE ("getpeername (%s, %s) --> %s",
            socket_number(s), INET_addr_sockaddr(name), get_error(rc, 0));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries_sockaddr (name);
@@ -3107,7 +3111,7 @@ int WINAPI getpeername (SOCKET s, struct sockaddr *name, int *name_len)
        dump_DNSBL_sockaddr (name);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3128,7 +3132,7 @@ int WINAPI getsockname (SOCKET s, struct sockaddr *name, int *name_len)
   WSTRACE ("getsockname (%s, %s) --> %s",
            socket_number(s), sa, get_error(rc, 0));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (g_cfg.GEOIP.enable)
        dump_countries_sockaddr (name);
@@ -3143,7 +3147,7 @@ int WINAPI getsockname (SOCKET s, struct sockaddr *name, int *name_len)
        dump_DNSBL_sockaddr (name);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3158,10 +3162,10 @@ struct protoent * WINAPI getprotobynumber (int num)
 
   WSTRACE ("getprotobynumber (%d) --> %s", num, ptr_or_error(rc));
 
-  if (rc && !exclude_this && g_cfg.dump_protoent)
+  if (rc && !g_exclude_this && g_cfg.dump_protoent)
      dump_protoent (rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3176,10 +3180,10 @@ struct protoent * WINAPI getprotobyname (const char *name)
 
   WSTRACE ("getprotobyname (\"%s\") --> %s", name, ptr_or_error(rc));
 
-  if (rc && !exclude_this && g_cfg.dump_protoent)
+  if (rc && !g_exclude_this && g_cfg.dump_protoent)
      dump_protoent (rc);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3192,7 +3196,7 @@ int WINAPI getnameinfo (const struct sockaddr *sa, socklen_t sa_len,
 
   CHECK_PTR (p_getnameinfo);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_getnameinfo) (sa, sa_len, host, host_size, serv_buf, serv_buf_size, flags);
 
@@ -3201,7 +3205,7 @@ int WINAPI getnameinfo (const struct sockaddr *sa, socklen_t sa_len,
   WSTRACE ("getnameinfo (%s, ..., %s) --> %s",
            INET_addr_sockaddr(sa), getnameinfo_flags_decode(flags), get_error(rc, 0));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (rc == 0 && g_cfg.dump_nameinfo)
        dump_nameinfo (host, serv_buf, flags);
@@ -3219,7 +3223,7 @@ int WINAPI getnameinfo (const struct sockaddr *sa, socklen_t sa_len,
        dump_DNSBL_sockaddr (sa);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3231,22 +3235,22 @@ int WINAPI getaddrinfo (const char *host_name, const char *serv_name,
 
   CHECK_PTR (p_getaddrinfo);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_getaddrinfo) (host_name, serv_name, hints, res);
 
   ENTER_CRIT();
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("getaddrinfo", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("getaddrinfo", EXCL_FUNCTION));
   if (!host_name || !(g_cfg.IDNA.enable && g_cfg.IDNA.fix_getaddrinfo))
-     exclude_this = true;
+     g_exclude_this = true;
 
   /**
    * If no address was found for a non-ASCII `host_name`, convert it to ACE-form and call
    * `*p_getaddrinfo()` again with the converted name from `IDNA_convert_to_ACE()`.
    */
 #if 1
-  if (rc != NO_ERROR && !exclude_this && !IDNA_is_ASCII(host_name))
+  if (rc != NO_ERROR && !g_exclude_this && !IDNA_is_ASCII(host_name))
   {
     char   buf [MAX_HOST_LEN] = "?";
     size_t size;
@@ -3261,7 +3265,7 @@ int WINAPI getaddrinfo (const char *host_name, const char *serv_name,
   }
 #endif
 
-  /* 'exclude_this' set once more inside the 'WSTRACE()' macro.
+  /* 'g_exclude_this' set once more inside the 'WSTRACE()' macro.
    */
   WSTRACE ("getaddrinfo (\"%s\", %s, <hints>, ...) --> %s\n"
            "%*shints: %s",
@@ -3269,7 +3273,7 @@ int WINAPI getaddrinfo (const char *host_name, const char *serv_name,
            g_cfg.trace_indent+4, "",
            get_addrinfo_hint(hints, g_cfg.trace_indent + 3 + sizeof("hints: ")));
 
-  if (rc == NO_ERROR && *res && !exclude_this)
+  if (rc == NO_ERROR && *res && !g_exclude_this)
   {
     if (g_cfg.dump_addrinfo)
        dump_addrinfo (host_name, *res);
@@ -3287,7 +3291,7 @@ int WINAPI getaddrinfo (const char *host_name, const char *serv_name,
        dump_DNSBL_addrinfo (*res);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3297,10 +3301,8 @@ void WINAPI freeaddrinfo (struct addrinfo *ai)
   (*p_freeaddrinfo) (ai);
 
   ENTER_CRIT();
-
   WSTRACE ("freeaddrinfo (0x%" ADDR_FMT ")", ADDR_CAST(ai));
-
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 }
 
 void WINAPI FreeAddrInfoW (ADDRINFOW *ai)
@@ -3309,10 +3311,8 @@ void WINAPI FreeAddrInfoW (ADDRINFOW *ai)
   (*p_FreeAddrInfoW) ((ADDRINFOW*)ai);
 
   ENTER_CRIT();
-
   WSTRACE ("FreeAddrInfoW (0x%" ADDR_FMT ")", ADDR_CAST(ai));
-
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
 }
 
 INT WINAPI GetAddrInfoW (const wchar_t *host_name, const wchar_t *serv_name,
@@ -3325,13 +3325,13 @@ INT WINAPI GetAddrInfoW (const wchar_t *host_name, const wchar_t *serv_name,
 
   ENTER_CRIT();
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_GetAddrInfoW) (host_name, serv_name, hints, res);
 
-  exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("GetAddrInfoW", EXCL_FUNCTION));
+  g_exclude_this = (g_cfg.trace_level == 0 || exclude_list_get("GetAddrInfoW", EXCL_FUNCTION));
 
-  /* 'exclude_this' set once more inside the 'WSTRACE()' macro.
+  /* 'g_exclude_this' set once more inside the 'WSTRACE()' macro.
    */
   WSTRACE ("GetAddrInfoW (\"%ws\", %ws, <hints>, ...) --> %s\n"
            "%*shints: %s",
@@ -3339,7 +3339,7 @@ INT WINAPI GetAddrInfoW (const wchar_t *host_name, const wchar_t *serv_name,
            g_cfg.trace_indent+4, "",
            get_addrinfo_hintW(hints, g_cfg.trace_indent + 3 + sizeof("hints: ")));
 
-  if (rc == NO_ERROR && *res && !exclude_this)
+  if (rc == NO_ERROR && *res && !g_exclude_this)
   {
     if (g_cfg.dump_addrinfo)
        dump_addrinfoW (host_name, *res);
@@ -3359,7 +3359,7 @@ INT WINAPI GetAddrInfoW (const wchar_t *host_name, const wchar_t *serv_name,
 #endif
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
@@ -3376,7 +3376,7 @@ INT WINAPI GetNameInfoW (const SOCKADDR *sa,
 
   CHECK_PTR (p_GetNameInfoW);
 
-  ts_now = strcpy (ts_buf, get_timestamp());
+  g_ts_now = strcpy (ts_buf, get_timestamp());
 
   rc = (*p_GetNameInfoW) (sa, sa_len, host, host_size, serv_buf, serv_buf_size, flags);
 
@@ -3385,7 +3385,7 @@ INT WINAPI GetNameInfoW (const SOCKADDR *sa,
   WSTRACE ("GetNameInfoW (%s, ..., %s) --> %s",
            INET_addr_sockaddr(sa), getnameinfo_flags_decode(flags), get_error(rc, 0));
 
-  if (!exclude_this)
+  if (!g_exclude_this)
   {
     if (rc == 0 && g_cfg.dump_nameinfo)
        dump_nameinfow (host, serv_buf, flags);
@@ -3403,14 +3403,14 @@ INT WINAPI GetNameInfoW (const SOCKADDR *sa,
        dump_DNSBL_sockaddr (sa);
   }
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (rc);
 }
 
 INET_NTOP_RET WINAPI inet_ntop (INT af, INET_NTOP_ADDR src, PSTR dst, size_t size)
 {
   INET_NTOP_RET ret;
-  int err = 0;
+  int  err = 0;
 
   CHECK_PTR (p_inet_ntop);
 
@@ -3424,7 +3424,7 @@ INET_NTOP_RET WINAPI inet_ntop (INT af, INET_NTOP_ADDR src, PSTR dst, size_t siz
        WSTRACE ("inet_ntop (%s, 0x%p, 0x%p, %u) --> \"%s\"", socket_family(af), src, dst, (u_int)size, ret);
   else WSTRACE ("inet_ntop (%s, 0x%p, 0x%p, %u) --> %s", socket_family(af), src, dst, (u_int)size, get_error(-1, err));
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (ret);
 }
 
@@ -3458,7 +3458,7 @@ int WINAPI inet_pton (int af, const char *src, void *dst)
        WSTRACE ("inet_pton (%s, \"%s\", 0x%p) --> %s", socket_family(af), src, dst, get_error(-1, err));
   else WSTRACE ("inet_pton (%s, \"%s\", 0x%p) --> %d", socket_family(af), src, dst, ret);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (ret);
 }
 
@@ -3476,7 +3476,7 @@ int WINAPI InetPtonW (int family, PCWSTR waddr, void *waddr_dest)
 
   WSTRACE ("InetPtonW (%d, \"%ws\", 0x%p) --> %d", family, waddr, waddr_dest, ret);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (ret);
 }
 
@@ -3501,7 +3501,7 @@ PCWSTR WINAPI InetNtopW (int af, const void *addr, PWSTR res_buf, size_t res_buf
   else WSTRACE ("InetNtopW (%s, 0x%p, 0x%p, %u) --> \"%ws\"",
                 socket_family(af), addr, res_buf, (u_int)res_buf_size, res_buf);
 
-  LEAVE_CRIT (!exclude_this);
+  LEAVE_CRIT2();
   return (ret);
 }
 
@@ -3540,7 +3540,6 @@ static void get_tcp_info_v01 (SOCKET s, TCP_INFO_v0 *info_0, TCP_INFO_v1 *info_1
       *err = (*g_data.WSAGetLastError)();
       (*g_data.WSASetLastError) (0);
     }
-
     LEAVE_CRIT (0);
   }
 }
@@ -3557,20 +3556,22 @@ static void get_tcp_info_v1 (SOCKET s, TCP_INFO_v1 *info, int *err)
 
 static const char *get_threadid (bool add_space)
 {
-  static char buf [30];
-  char  *p = buf;
+  g_tid_buf [0] = '\0';
 
-  if (!g_cfg.show_tid)
-     return ("");
-
-  p += snprintf (buf, sizeof(buf), "tid: %lu", GetCurrentThreadId());
-  if (add_space)
+  if (g_cfg.show_tid)
   {
-    *p++ = (g_cfg.trace_time_format == TS_NONE) ? ':' : ',';
-    *p++ = ' ';
-    *p = '\0';
+    char *p     = g_tid_buf;
+    char *p_max = p + sizeof(g_tid_buf) - 3;
+
+    p += snprintf (g_tid_buf, sizeof(g_tid_buf), "tid: %lu", GetCurrentThreadId());
+    if (add_space && p < p_max)
+    {
+      *p++ = (g_cfg.trace_time_format == TS_NONE) ? ':' : ',';
+      *p++ = ' ';
+      *p = '\0';
+    }
   }
-  return (buf);
+  return (g_tid_buf);
 }
 
 static const char *get_caller (ULONG_PTR ret_addr, ULONG_PTR ebp)
@@ -3604,15 +3605,15 @@ static const char *get_caller (ULONG_PTR ret_addr, ULONG_PTR ebp)
       ret = "No stack";
 
 #if defined(__clang__)
-     /*
-      * The flag '-Oy-' turns off frame pointer omission.
-      */
+      /*
+       * The flag '-Oy-' turns off frame pointer omission.
+       */
       TRACE (2, "RtlCaptureStackBackTrace(): %d; add '-Oy-' to your CFLAGS.\n", num_frames);
 #else
-     /*
-      * The MSVC flag '-Ox' (maximum optimizations) breaks the assumption for
-      * 'RtlCaptureStackBackTrace()'. Hence warn strongly against it.
-      */
+      /*
+       * The MSVC flag '-Ox' (maximum optimizations) breaks the assumption for
+       * 'RtlCaptureStackBackTrace()'. Hence warn strongly against it.
+       */
       TRACE (2, "RtlCaptureStackBackTrace(): %d; Do not use '-Ox' in your CFLAGS.\n", num_frames);
 #endif
       goto quit;
