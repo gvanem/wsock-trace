@@ -25,12 +25,13 @@ ifeq ($(CC),cl)
   CFLAGS += -wd4018 -wd4101 -wd4146 -wd4267
 else
   #
-  # 'clang-cl' + 'icx':
+  # 'clang-cl':
   #
   CFLAGS += -Wno-unused-function  \
             -Wno-unused-variable  \
             -Wno-writable-strings \
-            -Wno-missing-braces
+            -Wno-missing-braces   \
+            -Wno-incompatible-pointer-types
 endif
 
 CFLAGS += -I. \
@@ -69,8 +70,7 @@ IPFIRE_SRC = $(addprefix IPFire/src/, \
                resolv.c               \
                stringpool.c           \
                writer.c               \
-               win_str.c              \
-               win_mmap.c)
+               win_misc.c)
 
 IP2LOCATION_SRC = # ../ip2loc.c
 
@@ -121,11 +121,11 @@ install: all
 #
 # '$(sort ..)' create a unique list.
 #
-link_JUNK = $(sort $(TARGETS)           \
+LINK_JUNK = $(sort $(TARGETS)           \
                    $(TARGETS:.dll=.pdb) \
                    $(TARGETS:.exe=.pdb))
 
 clean realclean vclean:
-	rm -f link.tmp link.args cl.args clang-cl.args icx.args geoip-$(CPU).dll \
-	      $(link_JUNK)
+	rm -f link.tmp link.args cl.args clang-cl.args geoip-$(CPU).dll \
+	      $(LINK_JUNK)
 	rm -fr $(OBJ_DIR)

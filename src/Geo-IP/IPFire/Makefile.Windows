@@ -16,7 +16,7 @@ include $(TOP_DIR)/Common.Windows
 #
 LIBLOC_MAJOR = 0
 LIBLOC_MINOR = 9
-LIBLOC_MICRO = 19
+LIBLOC_MICRO = 20
 VERSION      = $(LIBLOC_MAJOR).$(LIBLOC_MINOR).$(LIBLOC_MICRO)
 
 #
@@ -52,9 +52,10 @@ TEST_SRC = $(addprefix tests/libloc/, \
              country.c                \
              database.c               \
              enumerator.c             \
+             lookups.c                \
              main.c                   \
-             network-list.c           \
              network.c                \
+             network-list.c           \
              signature.c              \
              stringpool.c             \
              threads.c)
@@ -82,22 +83,10 @@ TARGETS = $(STATIC_LIB)  \
           $(LIBLOC_DLL)  \
           $(TEST_PROGS)
 
-ifeq ($(USE_ASAN),1)
-  CFLAGS  += -DUSE_ASAN -fsanitize=address
-  RCFLAGS += -DUSE_ASAN
-
-  #
-  # The default for 'x86 / Release' is 'clang_rt.asan_dynamic_runtime_thunk-i386.lib'
-  # (and clang_rt.asan_dbg_dynamic_runtime_thunk-i386.lib for 'x86 / Debug')
-  #
-  LDFLAGS += -inferasanlibs
-endif
-
 CFLAGS += -I.                            \
           -I./src                        \
           -I./src/libloc                 \
           -I./src/libloc/windows         \
-          -DENABLE_DEBUG                 \
           -DLIBLOC_PRIVATE               \
           -DLIBLOC_UNDEF_ERROR           \
           -DABS_SRCDIR=\"$(ABS_SRCDIR)\" \
@@ -117,7 +106,18 @@ endif
 #
 # Warning control.
 #
-ifeq ($(CC),clang-cl)
+ifeq ($(CC),cl)
+  CFLAGS += -wd4018 -wd4024 -wd4047 -wd4100 -wd4101 -wd4115 \
+            -wd4133 -wd4146 -wd4152 -wd4189 -wd4201 -wd4244 \
+            -wd4267 -wd4311 -wd4312 -wd4701 -wd4702
+
+  #
+  # For warnings such as:
+  #   python/database.c(633): warning C4232: nonstandard extension used: 'tp_iter':
+  #   address of dllimport 'PyObject_SelfIter' is not static, identity not guaranteed
+  #
+  CFLAGS += -wd4232
+else
   CFLAGS += -Wno-unused-function             \
             -Wno-unused-variable             \
             -Wno-unused-parameter            \
@@ -129,27 +129,6 @@ ifeq ($(CC),clang-cl)
             -Wno-void-pointer-to-int-cast    \
             -Wno-int-to-pointer-cast         \
             -Wno-single-bit-bitfield-constant-conversion
-
-else ifeq ($(CC),icx)
-  CFLAGS += -Wno-unused-parameter           \
-            -Wno-unused-variable            \
-            -Wno-visibility                 \
-            -Wno-sign-compare               \
-            -Wno-missing-field-initializers \
-            -Wno-void-pointer-to-int-cast   \
-            -Wno-cast-function-type-mismatch
-
-else
-  CFLAGS += -wd4018 -wd4024 -wd4047 -wd4100 -wd4101 -wd4115 \
-            -wd4133 -wd4146 -wd4152 -wd4189 -wd4201 -wd4244 \
-            -wd4267 -wd4311 -wd4312 -wd4701 -wd4702
-
-  #
-  # For warnings such as:
-  #   python/database.c(633): warning C4232: nonstandard extension used: 'tp_iter':
-  #   address of dllimport 'PyObject_SelfIter' is not static, identity not guaranteed
-  #
-  CFLAGS += -wd4232
 endif
 
 #
@@ -197,6 +176,7 @@ ifeq ($(USE_LUAJIT),1)
   LUA_OBJ += $(call c_to_obj, $(LIBLOC_SRC), libloc-lua/)
 else
   LUA_SRC =
+  LUA_OBJ =
 endif
 
 ifeq ($(USE_PYTHON),1)
@@ -214,15 +194,21 @@ epilogue:
 	$(call green_msg, You could do a $(BRIGHT_WHITE)make -f $(THIS_FILE) CC=$(CC) \
 	                  [ run_tests | run_benchmark_test | run_export_test | run_dedup_test | run_lua_test ] $(BRIGHT_GREEN)too.)
 
-.SECONDARY: $(OBJ_DIR)/test-address.obj      \
-            $(OBJ_DIR)/test-as.obj           \
-            $(OBJ_DIR)/test-country.obj      \
-            $(OBJ_DIR)/test-database.obj     \
-            $(OBJ_DIR)/test-libloc.obj       \
-            $(OBJ_DIR)/test-network.obj      \
-            $(OBJ_DIR)/test-network-list.obj \
-            $(OBJ_DIR)/test-stringpool.obj   \
-            $(OBJ_DIR)/test-signature.obj
+.SECONDARY: $(addprefix $(OBJ_DIR)/, \
+              test-address.obj       \
+              test-as.obj            \
+              test-as-list.obj       \
+              test-country.obj       \
+              test-country-list.obj  \
+              test-database.obj      \
+              test-enumerator.obj    \
+              test-libloc.obj        \
+              test-main.obj          \
+              test-network.obj       \
+              test-network-list.obj  \
+              test-stringpool.obj    \
+              test-signature.obj     \
+              test-threads.obj)
 
 $(STATIC_LIB): $(LIBLOC_OBJ) | lib
 	$(call create_static_lib, $@, $(LIBLOC_OBJ))
@@ -371,7 +357,8 @@ bin/test-%.exe: $(OBJ_DIR)/test-%.obj $(IMPORT_LIB) | bin
 TEST_EXE = $(filter bin/test-%.exe, $(TEST_PROGS))
 
 run_tests runtests: $(TEST_EXE)
-	export WSOCK_TRACE_LEVEL=0 ;                                      \
+	export WSOCK_TRACE_LEVEL=0                                        \
+	export TEST_DATABASE=$(realpath data/database.db)  ;              \
 	for p in $^ ; do                                                  \
 	    echo -e "\n$(BRIGHT_GREEN)Running $(BRIGHT_WHITE)$$p:\e[0m" ; \
 	    ./$$p ;                                                       \
@@ -398,10 +385,12 @@ run_export_test: py3_module
 	export PYTHONPATH=$(realpath py3_install) ; \
 	export TEST_DATA_DIR=$(realpath data)     ; \
 	$(PYTHON) tests/python/test-export.py
+	@echo
 
 run_dedup_test: py3_module
 	export PYTHONPATH=$(realpath py3_install) ; \
 	$(PYTHON) tests/python/networks-dedup.py
+	@echo
 
 #
 # Rules for building the Python3 module.
@@ -465,7 +454,7 @@ py3_install/location-importer.py: src/scripts/location-importer.in
 
 clean:
 	rm -f $(GENERATED) bin/test-*.exe.core link.tmp link.args \
-	      cl.args clang-cl.args icx.args man/location.1 man/location.html
+	      cl.args clang-cl.args man/location.1 man/location.html
 	rm -fr $(OBJ_DIR)
 	@echo
 
@@ -523,8 +512,6 @@ define RC_COMMON
 
   #if defined(__clang__)
     #define RC_COMPILER  "clang-cl"
-  #elif defined(__INTEL_LLVM_COMPILER)
-    #define RC_COMPILER  "icx"
   #elif defined(_MSC_VER)
     #define RC_COMPILER  "MSVC"
   #else

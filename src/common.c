@@ -2127,8 +2127,8 @@ const char *get_dll_full_name (void)
  * Returns the `.dll` basename.
  *
  * \retval
- *   "wsock_trace-x86.dll"  for 32-bit Visual-C / clang-cl / icx
- *   "wsock_trace-x64.dll"  for 64-bit Visual-C / clang-cl / icx
+ *   "wsock_trace-x86.dll"  for 32-bit Visual-C / clang-cl
+ *   "wsock_trace-x64.dll"  for 64-bit Visual-C / clang-cl
  *
  * And an extra `"_d"` after `"wsock_trace"` for a CRT-DEBUG version.
  *
@@ -2142,7 +2142,7 @@ const char *get_dll_short_name (void)
 
 const char *get_dll_build_date (void)
 {
-#ifdef BUILD_DATE     /* from 'date +%d-%B-%Y' in Makefile */
+#ifdef BUILD_DATE     /* from 'date +%d-%B-%Y' in Makefile.Windows */
   return (BUILD_DATE);
 #else
   return (__DATE__);

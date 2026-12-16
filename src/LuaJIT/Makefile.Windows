@@ -272,7 +272,7 @@ $(OBJ_DIR)/luajit.rc: $(THIS_FILE) | $(OBJ_DIR)
 	$(call create_rc_file, $@, "The LuaJIT program", VFT_APP)
 
 clean: clean_msvcbuild
-	rm -f clang-cl.args cl.args icx.args link.args link.tmp lib.args src/luajit.h
+	rm -f clang-cl.args cl.args link.args link.tmp lib.args src/luajit.h
 	rm -fr $(OBJ_DIR)
 
 #
@@ -363,8 +363,6 @@ define RC_COMMON
 
   #if defined(__clang__)
     #define RC_COMPILER  "Clang"
-  #elif defined(__INTEL_LLVM_COMPILER)
-    #define RC_COMPILER  "ICX"
   #elif defined(_MSC_VER)
     #define RC_COMPILER  "MSVC"
   #else

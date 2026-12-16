@@ -1,6 +1,6 @@
 #
 # Common defintions and macros for all GNU Makefiles
-# in Wsock-trace. Targeting MSVC, clang-cl or Intel's ICX, 32 and 64-bit.
+# in Wsock-trace. Targeting MSVC or clang-cl, 32 and 64-bit.
 #
 TODAY       := $(shell date +%d-%B-%Y)
 YEAR        := $(shell date +%Y)
@@ -47,7 +47,7 @@ USE_ASTYLE     ?= 1
 USE_PP_DEBUG   ?= 0
 USE_UBSAN      ?= 0
 USE_CRT_DEBUG  ?= 0
-USE_LUAJIT     ?= 1
+USE_LUAJIT     ?= 0
 USE_LWIP       ?= 0
 USE_MONGOOSE   ?= 0
 USE_MP_COMPILE ?= 1
@@ -78,11 +78,16 @@ USE_52COMPAT ?= 0
 
 define Usage
 
-  Usage: "$(MAKE) -f $(THIS_FILE) <CPU=x86|x64> CC=[cl | clang-cl | icx] [all | clean | realclean | install]"
+  Usage: "$(MAKE) -f $(THIS_FILE) <CPU=x86|x64> CC=[cl | clang-cl] < all | clean | realclean | install >"
   Specify CC=cl       - use MSVC
   Specify CC=clang-cl - use clang-cl
-  Specify CC=icx      - use Intel's ICX
 endef
+
+ifneq ($(CC),cl)
+  ifneq ($(CC),clang-cl)
+    $(error $(Usage))
+  endif
+endif
 
 OBJ_DIR = objects
 
@@ -101,8 +106,6 @@ else
   USCORE := _
   BITS   := 32
 endif
-
-VCVARS_VER ?=
 
 #
 # CFLAGS, LDFLAGS and RCFLAGS common to all 'Makefile.Windows' files:
@@ -133,108 +136,51 @@ RCFLAGS = -nologo -DBITNESS=$(BITS)
 #
 CXXFLAGS = -std:c++20 -EHsc
 
+ifeq ($(USE_ASAN),1)
+  CFLAGS  += -DUSE_ASAN -fsanitize=address
+  RCFLAGS += -DUSE_ASAN
+
+  #
+  # The default for 'x86 / Release' is 'clang_rt.asan_dynamic_runtime_thunk-i386.lib'
+  # (and clang_rt.asan_dbg_dynamic_runtime_thunk-i386.lib for 'x86 / Debug')
+  #
+  LDFLAGS += -inferasanlibs
+endif
+
+ifeq ($(USE_UBSAN),1)
+  RCFLAGS += -DUSE_UBSAN
+  CFLAGS  += -DUSE_UBSAN -fsanitize=undefined
+endif
+
 ifeq ($(CC),cl)
   #
   # MSVC specifics:
   #
-  ifeq ($(VCVARS_VER),110)
-    #
-    # For Visual-Studio 2013 (x86 / x64 / ARM):
-    #
-    MSVC_ROOT = $(realpath $(VC_OLD_ROOT))
-
-    #
-    # It does not have '-PD -Zc:preprocessor'
-    #
-    USE_PP_DEBUG = 0
-
-    #
-    # Assumed 'MSVC_ROOT' layout for the various 'cl' compilers:
-    #   $(MSVC_ROOT)/bin/amd64/cl.exe
-    #   $(MSVC_ROOT)/bin/amd64_arm/cl.exe
-    #   $(MSVC_ROOT)/bin/amd64_x86/cl.exe
-    #   $(MSVC_ROOT)/bin/x86_amd64/cl.exe
-    #   $(MSVC_ROOT)/bin/x86_arm/cl.exe
-    #
-    ifeq ($(CPU),x64)
-      _CC = $(MSVC_ROOT)/bin/amd64/cl.exe
-    else ifeq ($(CPU),x86)
-      _CC = $(MSVC_ROOT)/bin/x86_amd64/cl.exe
-    else
-      $(error Unsupported CPU=$(CPU))
-    endif
-
-    #
-    # It may not support 'inline' (but '__inline')
-    #
-    CFLAGS += -Dinline=__inline
-
-    #
-    # It may not support '__func__' either
-    #
-    CFLAGS += -D__func__=__FUNCTION__
-
-    #
-    # And worst of all, there are many '$(VC_OLD_ROOT)/include' files
-    # (like 'time.h') that shadows the wanted files in WinKit.
-    # Hence this -I-path must be added first to CFLAGS:
-    #
-    # CFLAGS += -I$(realpath $(WindowsSdkDir))/include/$(WindowsSdkVer)/ucrt
-
-  else
-    #
-    # For Visual-Studio 2017+:
-    # The first 'link.exe' found on PATH is assumed to work for all CPUs
-    #
-    _CC = $(MSVC_ROOT)/bin/HostX64/$(CPU)/cl.exe
-  endif
+  # The first 'link.exe' found on PATH is assumed to work for all CPUs
+  #
+  _CC = $(MSVC_ROOT)/bin/HostX64/$(CPU)/cl.exe
 
   CXXFLAGS += -Zc:strictStrings-
 
-else ifeq ($(CC),clang-cl)
+else
   #
   # clang-cl specifics:
   #
   _CC = $(CLANG$(BITS)_ROOT)/bin/clang-cl.exe
 
   #
-  # We must use the same '_MSC_VER' value for 'clang-cl' too
+  # Assumes any '_MSC_VER' version?
   #
-  ifeq ($(VCVARS_VER),110)
-    CFLAGS += -fms-compatibility-version=18
-  else
-    #
-    # Assumes any '_MSC_VER' version?
-    #
-    CFLAGS += -fms-compatibility
-  endif
-
-  CFLAGS += -ferror-limit=5        \
+  CFLAGS += -fms-compatibility     \
+            -ferror-limit=5        \
             -fno-color-diagnostics \
             -Wno-unused-command-line-argument
-
-else ifeq ($(CC),icx)
-  #
-  # Force using 'x64' since that's the only Intel compiler I have
-  #
-  CPU = x64
-  _CC = $(call path_find, icx.exe)
-
-  #
-  # Intel ICX specifics (it is LLVM based. So very similar to 'clang-cl'):
-  #
-  CFLAGS += -fms-compatibility \
-            -ferror-limit=5    \
-            -Wno-unused-command-line-argument
-
-else
-  $(error $(Usage))
 endif
 
 #
 # Define paths to libraries without the 'vcvarsall.bat' non-sense.
 #
-# The path for the CRT libraries:
+# The path for the CRT libraries (unless using older MSVC):
 #
 LDFLAGS += -libpath:$(MSVC_ROOT)/lib/$(CPU)
 
@@ -256,15 +202,10 @@ LDFLAGS += -libpath:$(realpath $(WindowsSdkDir))/Lib/$(WindowsSdkVer)/um/$(CPU) 
 #
 LDFLAGS += -nodefaultlib:uuid.lib
 
-
 ifeq ($(CC),cl)
   RCFLAGS += -D_MSC_VER
-
-else ifeq ($(CC),clang-cl)
+else
   RCFLAGS += -D__clang__
-
-else ifeq ($(CC),icx)
-  RCFLAGS += -D__INTEL_LLVM_COMPILER
 endif
 
 #
@@ -458,7 +399,7 @@ ifeq ($(USE_PP_DEBUG),1)
     CPP_CMD += -PD -Zc:preprocessor
   else
     #
-    # 'clang-cl' / 'icx': '-d1PP': Retain macro definitions in /E mode
+    # 'clang-cl': '-d1PP': Retain macro definitions in /E mode
     #
     CPP_CMD += -d1PP
   endif

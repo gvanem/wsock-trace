@@ -1,5 +1,5 @@
 #
-# GNU Makefile for Wsock-trace (MSVC, clang-cl or Intel's ICX, 32 and 64-bit).
+# GNU Makefile for Wsock-trace (MSVC or clang-cl, 32 and 64-bit).
 #
 # By <gvanem@yahoo.no> 2018 - 2026.
 #
@@ -23,7 +23,7 @@ CFLAGS += -Oy-                      \
           -I$(LIBLOC_SRC)
 
 #
-# Extra CFLAGS for 'clang-cl' and 'icx':
+# Extra CFLAGS for 'clang-cl':
 #
 ifneq ($(CC),cl)
   CFLAGS += -Wno-pragma-pack            \
@@ -108,7 +108,7 @@ wxCFLAGS = -DUNICODE                   \
 
 ifneq ($(CC),cl)
   #
-  # For 'clang-cl' + 'icx'
+  # For 'clang-cl'
   #
   wxCFLAGS += -Wno-c++98-compat \
               -Wno-old-style-cast
@@ -125,22 +125,6 @@ wxLDFLAGS = -libpath:$(WX_LIB_DIR)     \
             -nodefaultlib:ws2_32.lib   \
             -nodefaultlib:winmm.lib    \
             -nodefaultlib:oleaut32.lib
-
-ifeq ($(USE_ASAN),1)
-  CFLAGS  += -DUSE_ASAN -fsanitize=address
-  RCFLAGS += -DUSE_ASAN
-
-  #
-  # The default for 'x86 / Release' is 'clang_rt.asan_dynamic_runtime_thunk-i386.lib'
-  # (and clang_rt.asan_dbg_dynamic_runtime_thunk-i386.lib for 'x86 / Debug')
-  #
-  LDFLAGS += -inferasanlibs
-endif
-
-ifeq ($(USE_UBSAN),1)
-  RCFLAGS += -DUSE_UBSAN
-  CFLAGS  += -DUSE_UBSAN -fsanitize=undefined
-endif
 
 ifeq ($(USE_LUAJIT),1)
   CFLAGS += -DUSE_LUAJIT \
@@ -355,12 +339,21 @@ LIBLOC_CFLAGS = -DENABLE_DEBUG                 \
                 -I$(LIBLOC_SRC)/fake-OpenSSL   \
                 -FI$(LIBLOC_SRC)/fake-OpenSSL/openssl/applink.c
 
-MHOOK_CFLAGS = -DUSE_TRACE # -DDEBUG_DISASM -DUSE_DBG_TRACE -DUNICODE -D_UNICODE
+MHOOK_CFLAGS = -DUSE_TRACE     \
+             # -DDEBUG_DISASM  \
+             # -DUSE_DBG_TRACE \
+             # -DUNICODE       \
+             # -D_UNICODE
 
 #
-# Extra clang-cl / icx warning-control for LIBLOC_SRC files.
+# Extra warning-control for LIBLOC_SRC files.
 #
-ifneq ($(CC),cl)
+ifeq ($(CC),cl)
+  LIBLOC_CFLAGS += -wd4018 -wd4100 -wd4101 -wd4115 -wd4133 \
+                   -wd4146 -wd4152 -wd4189 -wd4201 -wd4244 \
+                   -wd4267 -wd4311 -wd4312 -wd4702
+
+else
   LIBLOC_CFLAGS += -Wno-macro-redefined           \
                    -Wno-shorten-64-to-32          \
                    -Wno-unused-variable           \
@@ -372,10 +365,6 @@ ifneq ($(CC),cl)
   MHOOK_CFLAGS += -Wno-microsoft-anon-tag \
                   -Wno-enum-compare       \
                   -Wno-switch
-else
-  LIBLOC_CFLAGS += -wd4018 -wd4100 -wd4101 -wd4115 -wd4133 \
-                   -wd4146 -wd4152 -wd4189 -wd4201 -wd4244 \
-                   -wd4267 -wd4311 -wd4312 -wd4702
 endif
 
 $(OBJ_DIR)/mhook-test.obj: mhook/mhook.c | $(CC).args $(OBJ_DIR)
@@ -400,7 +389,7 @@ $(LUAJIT_LIB): FORCE
 
 clean:
 	rm -fr $(OBJ_DIR) .vs
-	rm -f link.args cl.args clang-cl.args icx.args link.tmp vc1*.pdb
+	rm -f link.args cl.args clang-cl.args link.tmp vc1*.pdb
 	rm -f wsock_trace*.pdb $(PROGRAMS:.exe=.pdb) $(LIBLOC_LIB) $(LUAJIT_LIB) wx-stkwalk.exe.manifest
 	rm -f ip4-asn-test.* ../ipv6-unicast-address-assignments.csv.BIN
 	$(call build_luajit, clean)
