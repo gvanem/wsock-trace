@@ -1,5 +1,4 @@
-#ifndef WSOCK_TRACE_CONFIG
-#define WSOCK_TRACE_CONFIG
+#pragma once
 
 /* Do not pull in <winsock.h> in <windows.h>
  */
@@ -11,6 +10,4 @@
  */
 #ifndef _WINSOCK_DEPRECATED_NO_WARNINGS
 #define _WINSOCK_DEPRECATED_NO_WARNINGS
-#endif
-
 #endif

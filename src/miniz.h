@@ -1,8 +1,7 @@
 /**\file    miniz.h
  * \ingroup Misc
  */
-#ifndef _MINIZ_H
-#define _MINIZ_H
+#pragma once
 
 #include <stdlib.h>
 #include <time.h>
@@ -767,5 +766,3 @@ mz_uint tdefl_create_comp_flags_from_zip_params(int level, int window_bits, int 
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* _MINIZ_H */

@@ -1,8 +1,7 @@
 /**\file    _ipproto.h
  * \ingroup Main
  */
-#ifndef _IPPROTO_H
-#define _IPPROTO_H
+#pragma once
 
 /**
  * These are a rewrite of the enums in `<ws2def.h>` and `<wsrm.h>`. <br>
@@ -47,4 +46,3 @@
 #define _IPPROTO_RESERVED_WNV          260
 #define _IPPROTO_RESERVED_MAX          261
 
-#endif

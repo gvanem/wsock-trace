@@ -1,8 +1,7 @@
 /**\file    iana.h
  * \ingroup IANA
  */
-#ifndef _IANA_H
-#define _IANA_H
+#pragma once
 
 #include "wsock_defs.h"
 
@@ -22,8 +21,8 @@ typedef struct IANA_record {
         /** The network number of this block.
          */
         union {
-          struct in_addr  ip4;
-          struct in6_addr ip6;
+          IN_ADDR  ip4;
+          IN6_ADDR ip6;
         } net_num;
 
         /** RIR (Regional Internet Registry) like IANA, APNIC, ARIN, AFRINIC and RIPE.
@@ -53,12 +52,10 @@ typedef struct IANA_record {
         void *rir_list;
       } IANA_record;
 
-extern void iana_init (void);
-extern void iana_exit (void);
-extern void iana_dump (void);
-extern void iana_report (void);
-extern int  iana_find_by_ip4_address (const struct in_addr *ip4, struct IANA_record *rec);
-extern int  iana_find_by_ip6_address (const struct in6_addr *ip6, struct IANA_record *rec);
-extern void iana_print_rec (const char *intro, const IANA_record *rec);
-
-#endif
+void iana_init (void);
+void iana_exit (void);
+void iana_dump (void);
+void iana_report (void);
+int  iana_find_by_ip4_address (const IN_ADDR *ip4, IANA_record *rec);
+int  iana_find_by_ip6_address (const IN6_ADDR *ip6, IANA_record *rec);
+void iana_print_rec (const char *intro, const IANA_record *rec);

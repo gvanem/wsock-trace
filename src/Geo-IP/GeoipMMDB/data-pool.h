@@ -1,5 +1,4 @@
-#ifndef DATA_POOL_H
-#define DATA_POOL_H
+#pragma once
 
 #include "maxminddb.h"
 
@@ -44,9 +43,7 @@ typedef struct MMDB_data_pool_s {
     MMDB_entry_data_list_s *blocks[DATA_POOL_NUM_BLOCKS];
 } MMDB_data_pool_s;
 
-MMDB_data_pool_s *data_pool_new(size_t const);
-void data_pool_destroy(MMDB_data_pool_s *const);
-MMDB_entry_data_list_s *data_pool_alloc(MMDB_data_pool_s *const);
-MMDB_entry_data_list_s *data_pool_to_list(MMDB_data_pool_s *const);
-
-#endif
+MMDB_data_pool_s       *data_pool_new (size_t const);
+void                    data_pool_destroy (MMDB_data_pool_s *const);
+MMDB_entry_data_list_s *data_pool_alloc (MMDB_data_pool_s *const);
+MMDB_entry_data_list_s *data_pool_to_list (MMDB_data_pool_s *const);

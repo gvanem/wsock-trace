@@ -1,8 +1,7 @@
 /**\file    inet_addr.h
  * \ingroup inet_util
  */
-#ifndef _INET_ADDR_H
-#define _INET_ADDR_H
+#pragma once
 
 #define INT16SZ     2
 #define INADDRSZ    4
@@ -52,11 +51,9 @@ extern int IPv6_leading_zeroes;
  * `inet_ntop()`, `inet_pton()` and `INET_addr_ntop2()` are for internal use or to be used before
  * `load_ws2_funcs()` has dynamically loaded all needed Winsock functions.
  */
-extern char *INET_addr_ntop  (int family, const void *addr, char *result, size_t size, int *err);
-extern char *INET_addr_ntop2 (int family, const void *addr);
-extern int   INET_addr_pton  (int family, const char *addr, void *result, int *err);
-extern int   INET_addr_pton2 (int family, const char *addr, void *result);
-extern char *INET_addr_sockaddr (const struct sockaddr *sa);
-
-#endif
+char *INET_addr_ntop  (int family, const void *addr, char *result, size_t size, int *err);
+char *INET_addr_ntop2 (int family, const void *addr);
+int   INET_addr_pton  (int family, const char *addr, void *result, int *err);
+int   INET_addr_pton2 (int family, const char *addr, void *result);
+char *INET_addr_sockaddr (const SOCKADDR *sa);
 

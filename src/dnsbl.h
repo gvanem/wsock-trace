@@ -1,15 +1,12 @@
 /**\file    dnsbl.h
  * \ingroup DNSBL
  */
-#ifndef _DNSBL_H
-#define _DNSBL_H
+#pragma once
 
 #include "wsock_defs.h"
 
-extern void DNSBL_init (void);
-extern void DNSBL_exit (void);
-extern bool DNSBL_check_ipv4 (const struct in_addr *ip4, const char **sbl_ref);
-extern bool DNSBL_check_ipv6 (const struct in6_addr *ip6, const char **sbl_ref);
-extern int  DNSBL_update_files (bool force_update);
-
-#endif
+void DNSBL_init (void);
+void DNSBL_exit (void);
+bool DNSBL_check_ipv4 (const IN_ADDR *ip4, const char **sbl_ref);
+bool DNSBL_check_ipv6 (const IN6_ADDR *ip6, const char **sbl_ref);
+int  DNSBL_update_files (bool force_update);

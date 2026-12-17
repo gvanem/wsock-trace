@@ -1,8 +1,7 @@
 /**\file    common.h
  * \ingroup Main
  */
-#ifndef _COMMON_H
-#define _COMMON_H
+#pragma once
 
 #include "wsock_defs.h"
 
@@ -74,120 +73,120 @@
 
 #define FREE(p)   (p ? (void) (free(p), p = NULL) : (void)0)
 
-extern void debug_printf (const char *file, unsigned line,
-                          _Printf_format_string_ const char *fmt, ...) ATTR_PRINTF (3,4);
+void debug_printf (const char *file, unsigned line,
+                   _Printf_format_string_ const char *fmt, ...) ATTR_PRINTF (3,4);
 
-extern int    C_printf   (_Printf_format_string_ const char *fmt, ...)          ATTR_PRINTF (1,2);
-extern int    C_vprintf  (_Printf_format_string_ const char *fmt, va_list args) ATTR_PRINTF (1,0);
-extern int    C_puts     (const char *str);
-extern int    C_puts_raw (const char *str);
-extern int    C_putc     (int ch);
-extern int    C_putc_raw (int ch);
-extern int    C_indent   (size_t indent);
-extern size_t C_flush    (void);
-extern int    C_level_save_restore (int pop);
+int    C_printf   (_Printf_format_string_ const char *fmt, ...)          ATTR_PRINTF (1,2);
+int    C_vprintf  (_Printf_format_string_ const char *fmt, va_list args) ATTR_PRINTF (1,0);
+int    C_puts     (const char *str);
+int    C_puts_raw (const char *str);
+int    C_putc     (int ch);
+int    C_putc_raw (int ch);
+int    C_indent   (size_t indent);
+size_t C_flush    (void);
+int    C_level_save_restore (int pop);
 
 /* Init/exit functions for stuff in common.c.
  */
-extern void common_init (void);
-extern void common_exit (void);
+void common_init (void);
+void common_exit (void);
 
 
 /* Generic search-list type.
  */
-struct search_list {
-       unsigned    value;
-       const char *name;
-     };
+typedef struct search_list {
+        unsigned    value;
+        const char *name;
+      } search_list;
 
 /* Search-list type for WSA-Errors.
  */
-struct WSAE_search_list {
-       DWORD       err;
-       const char *short_name;
-       const char *full_name;
-     };
+typedef struct WSAE_search_list {
+        DWORD       err;
+        const char *short_name;
+        const char *full_name;
+      } WSAE_search_list;
 
 /* Search-list type for GUIDs.
  */
-struct GUID_search_list {
-       GUID        guid;
-       const char *name;
-     };
+typedef struct GUID_search_list {
+        GUID        guid;
+        const char *name;
+      } GUID_search_list;
+
+typedef struct GUID_search_list2 {
+        const GUID *guid;
+        const char *name;
+      } GUID_search_list2;
 
 /* Generic table for loading DLLs and functions from them.
  */
-struct LoadTable {
-       const bool  optional;
-       HINSTANCE   mod_handle;
-       const char *mod_name;
-       const char *func_name;
-       void      **func_addr;
-     };
+typedef struct LoadTable {
+        const bool  optional;
+        HINSTANCE   mod_handle;
+        const char *mod_name;
+        const char *func_name;
+        void      **func_addr;
+      } LoadTable;
 
-extern int load_dynamic_table   (struct LoadTable *tab, int tab_size);
-extern int unload_dynamic_table (struct LoadTable *tab, int tab_size);
+int load_dynamic_table   (LoadTable *tab, int tab_size);
+int unload_dynamic_table (LoadTable *tab, int tab_size);
 
-extern const struct LoadTable *find_dynamic_table (const struct LoadTable *tab, int tab_size,
-                                                   const char *func_name);
+const LoadTable *find_dynamic_table (const LoadTable *tab, int tab_size, const char *func_name);
 
-extern char       *set_program_name (const char *argv0);
-extern char       *ws_strerror (DWORD err, char *buf, size_t len);
-extern char       *win_strerror (DWORD err);
-extern char       *basename (const char *fname);
-extern char       *dirname (const char *fname);
-extern char       *fix_path (const char *path);
-extern char       *fix_drive (char *path);
-extern char       *copy_path (char *out_path, const char *in_path, char use);
-extern const char *get_path (const char    *apath,
-                             const wchar_t *wpath,
-                             bool          *exist,
-                             bool          *is_native);
+char       *set_program_name (const char *argv0);
+char       *ws_strerror (DWORD err, char *buf, size_t len);
+char       *win_strerror (DWORD err);
+char       *basename (const char *fname);
+char       *dirname (const char *fname);
+char       *fix_path (const char *path);
+char       *fix_drive (char *path);
+char       *copy_path (char *out_path, const char *in_path, char use);
+const char *get_path (const char *apath, const wchar_t *wpath, bool *exist, bool *is_native);
+const char *shorten_path (const char *path);
+const char *list_lookup_name (unsigned value, const search_list *list, int num);
+unsigned    list_lookup_value (const char *name, const search_list *list, int num);
+const char *flags_decode (DWORD flags, const search_list *list, int num);
+int         list_lookup_check (const search_list *list, int num, int *idx1, int *idx2);
+DWORD       swap32 (DWORD val);
+WORD        swap16 (WORD val);
 
-extern const char *shorten_path (const char *path);
-extern const char *list_lookup_name (unsigned value, const struct search_list *list, int num);
-extern unsigned    list_lookup_value (const char *name, const struct search_list *list, int num);
-extern const char *flags_decode (DWORD flags, const struct search_list *list, int num);
-extern int         list_lookup_check (const struct search_list *list, int num, int *idx1, int *idx2);
-extern DWORD       swap32 (DWORD val);
-extern WORD        swap16 (WORD val);
+char       *str_replace (int ch1, int ch2, char *str);
+const char *str_hex_byte (BYTE val);
+const char *str_hex_word (WORD val);
+const char *str_hex_dword (DWORD val);
+char       *str_rip  (char *s);
+wchar_t    *str_ripw (wchar_t *s);
+char       *str_ltrim (char *s);
+char       *str_repeat (int ch, size_t num);
+char       *str_reverse (char *str);
+char       *str_ncpy (char *dst, const char *src, size_t len);
+char       *str_ndup (const char *str, size_t max);
+size_t      str_nlen (const char *s, size_t maxlen);
+char       *str_tok_r (char *ptr, const char *sep, char **end);
 
-extern char       *str_replace (int ch1, int ch2, char *str);
-extern const char *str_hex_byte (BYTE val);
-extern const char *str_hex_word (WORD val);
-extern const char *str_hex_dword (DWORD val);
-extern char       *str_rip  (char *s);
-extern wchar_t    *str_ripw (wchar_t *s);
-extern char       *str_ltrim (char *s);
-extern char       *str_repeat (int ch, size_t num);
-extern char       *str_reverse (char *str);
-extern char       *str_ncpy (char *dst, const char *src, size_t len);
-extern char       *str_ndup (const char *str, size_t max);
-extern size_t      str_nlen (const char *s, size_t maxlen);
-extern char       *str_tok_r (char *ptr, const char *sep, char **end);
+const char *get_guid_string (const GUID *guid);
+const char *get_guid_path_string (const GUID *guid);
+const char *dword_str (DWORD val);
+const char *qword_str (unsigned __int64 val);
 
-extern const char *get_guid_string (const GUID *guid);
-extern const char *get_guid_path_string (const GUID *guid);
-extern const char *dword_str (DWORD val);
-extern const char *qword_str (unsigned __int64 val);
+char       *_utoa10w (int value, int width, char *buf);
+char       *getenv_expand (const char *variable, char *buf, size_t size, unsigned line);
+int         ws_setenv (const char *env, const char *val, int overwrite);
+FILE       *fopen_excl (const char *file, const char *mode);
+int         file_exists (const char *fname);
 
-extern char       *_utoa10w (int value, int width, char *buf);
-extern char       *getenv_expand (const char *variable, char *buf, size_t size, unsigned line);
-extern int         ws_setenv (const char *env, const char *val, int overwrite);
-extern FILE       *fopen_excl (const char *file, const char *mode);
-extern int         file_exists (const char *fname);
+const char *get_dll_full_name (void);
+const char *set_dll_full_name (HINSTANCE inst_dll);
+const char *get_dll_short_name (void);
+const char *get_dll_build_date (void);
+const char *get_builder (bool show_dbg_rel);
+const char *get_dll_version (void);
+const char *get_compiler_ver (void);
 
-extern const char *get_dll_full_name (void);
-extern const char *set_dll_full_name (HINSTANCE inst_dll);
-extern const char *get_dll_short_name (void);
-extern const char *get_dll_build_date (void);
-extern const char *get_builder (bool show_dbg_rel);
-extern const char *get_dll_version (void);
-extern const char *get_compiler_ver (void);
-
-extern void sock_list_add (SOCKET sock, int family, int type, int protocol);
-extern void sock_list_remove (SOCKET sock);
-extern int  sock_list_type (SOCKET sock, int *family, int *protocol);
+void sock_list_add (SOCKET sock, int family, int type, int protocol);
+void sock_list_remove (SOCKET sock);
+int  sock_list_type (SOCKET sock, int *family, int *protocol);
 
 /*
  * fnmatch() stuff:
@@ -197,7 +196,7 @@ extern int  sock_list_type (SOCKET sock, int *family, int *protocol);
 #define FNM_PATHNAME  0x02
 #define FNM_CASEFOLD  0x04
 
-extern int fnmatch (const char *pattern, const char *string, int flags);
+int fnmatch (const char *pattern, const char *string, int flags);
 
 /*
  * For decoding 'WSAIoctl (sock, SIO_TCP_INFO, ...)':
@@ -269,14 +268,14 @@ typedef struct local_TCP_INFO_v1 {
 #define TCP_INFO_v1  local_TCP_INFO_v1
 
 /**
- * \struct local_ICMP_ERROR_INFO
+ * \typedef local_ICMP_ERROR_INFO
  * This is in `<ws2ipdef.h>` on recent SDK's.
  */
 typedef struct local_ICMP_ERROR_INFO {
         union {
-          struct sockaddr_in  Ipv4;
-          struct sockaddr_in6 Ipv6;
-          uint16_t            si_family;
+          SOCKADDR_IN  Ipv4;
+          SOCKADDR_IN6 Ipv6;
+          uint16_t     si_family;
         } srcaddress;
         int      protocol;
         uint8_t  type;
@@ -286,15 +285,15 @@ typedef struct local_ICMP_ERROR_INFO {
 #define ICMP_ERROR_INFO local_ICMP_ERROR_INFO
 
 /**
- * \struct local_sockaddr_un
+ * \typedef local_sockaddr_un
  * This is in `<afunix.h>` on recent SDK's.
  */
-struct local_sockaddr_un {
-       short sun_family;       /* AF_UNIX */
-       char  sun_path [108];   /* pathname */
-     };
+typedef struct local_sockaddr_un {
+        short sun_family;       /* AF_UNIX */
+        char  sun_path [108];   /* pathname */
+      } LOCAL_SOCKADDR_UN;
 
-#define sockaddr_un local_sockaddr_un
+#define SOCKADDR_UN LOCAL_SOCKADDR_UN
 
 #ifndef AF_UNIX
 #define AF_UNIX 1
@@ -311,5 +310,3 @@ struct local_sockaddr_un {
 #ifndef _SH_DENYWR
 #define _SH_DENYWR  0x20    /* deny write */
 #endif
-
-#endif  /* _COMMON_H */

@@ -1,8 +1,7 @@
 /**\file    csv.h
  * \ingroup Misc
  */
-#ifndef _CSV_H
-#define _CSV_H
+#pragma once
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,7 +20,7 @@ typedef enum CSV_STATE {
         STATE_EOF
       } CSV_STATE;
 
-struct CSV_context;
+struct CSV_context;  /* forward */
 
 /**
  * \typedef The CSV-parser state-functions matches this:
@@ -84,7 +83,7 @@ extern int CSV_test_dump;
                            }                                        \
                          } while (0)
 
-unsigned    CSV_open_and_parse_file (struct CSV_context *ctx);
+unsigned    CSV_open_and_parse_file (CSV_context *ctx);
 FILE       *CSV_fopen_excl (const char *file, const char *mode);
 
 size_t      CSV_generic_read_bin  (const char *fname,       void **data, size_t *data_size_p);
@@ -111,5 +110,3 @@ void        CSV_generic_dump (const void *record_data, unsigned rec_num,
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* _CSV_H */

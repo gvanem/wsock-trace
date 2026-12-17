@@ -8,9 +8,7 @@
  *  Heavily modified by:
  *    Gisle Vanem
  */
-
-#ifndef __STACKWALKER_H__
-#define __STACKWALKER_H__
+#pragma once
 
 #include "smartlist.h"
 
@@ -40,10 +38,10 @@ typedef struct SymbolEntry {
         unsigned   ofs_from_line;
       } SymbolEntry;
 
-extern bool  StackWalkInit (void);
-extern bool  StackWalkExit (void);
-extern char *StackWalkShow (HANDLE thread, CONTEXT *ctx);
-extern bool  StackWalkOurModule (const char *module);
+bool  StackWalkInit (void);
+bool  StackWalkExit (void);
+char *StackWalkShow (HANDLE thread, CONTEXT *ctx);
+bool  StackWalkOurModule (const char *module);
 
 /* These returns smartlists for modules and symbols. A list of
  * 'struct ModuleEntry *' and 'struct SymbolEntry *' respectively.
@@ -52,7 +50,5 @@ extern bool  StackWalkOurModule (const char *module);
  *
  * The return values are the number of items in each of the lists.
  */
-extern DWORD StackWalkModules (smartlist_t **modules_list);
-extern DWORD StackWalkSymbols (smartlist_t **symbols_list);
-
-#endif  /* __STACKWALKER_H__ */
+DWORD StackWalkModules (smartlist_t **modules_list);
+DWORD StackWalkSymbols (smartlist_t **symbols_list);

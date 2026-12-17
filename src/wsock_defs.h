@@ -1,8 +1,7 @@
 /**\file    wsock_defs.h
  * \ingroup Main
  */
-#ifndef _WSOCK_DEFS_H
-#define _WSOCK_DEFS_H
+#pragma once
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -190,4 +189,36 @@
 #define _Printf_format_string_
 #endif
 
-#endif /* _WSOCK_DEFS_H */
+/*
+ * Like `strdup()`, but allocate on the stack.
+ */
+#if defined(__clang__)
+  #define strdupa(s)  (__extension__ ({ \
+                       const char *s_in = (s);                \
+                       size_t      s_len = strlen (s_in) + 1; \
+                       char       *s_out = alloca (s_len);    \
+                       (char*) memcpy (s_out, s_in, s_len);   \
+                      }))
+#else
+  #define strdupa(s)  strcpy (alloca(strlen(s) + 1), s)
+#endif
+
+/**
+ * \def DEF_WIN_FUNC(ret, f, args)
+ *  Macro to both define and declare the function-pointer.
+ *
+ * \param[in] ret   The return value of the typedef'ed function-pointer.
+ * \param[in] func  The function name.
+ * \param[in] args  The function arguments as a list of `(arg1, arg2, ...)`.
+ */
+#define DEF_WIN_FUNC(ret, func, args)  typedef ret (WINAPI *func_##func) args; \
+                                       static func_##func  p_##func = NULL
+
+/**
+ * \def DEF_C_FUNC
+ *
+ * Similarily for CPython functions which are always `__cdecl`.
+ */
+#define DEF_C_FUNC(ret, f, args)  typedef ret (__cdecl *func_##f) args; \
+                                   static func_##f p_##f = NULL
+

@@ -1,5 +1,4 @@
-#ifndef MAXMINDDB_CONFIG_H
-#define MAXMINDDB_CONFIG_H
+#pragma once
 
 /* Using or building the MaxMindDB library using
  * MSVC or clang-cl in '_DEBUG'-mode.
@@ -28,5 +27,3 @@
 #else
   #define MMDB_UINT128_USING_MODE 1
 #endif
-
-#endif  /* MAXMINDDB_CONFIG_H */

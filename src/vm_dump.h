@@ -2,8 +2,7 @@
  * \file vm_dump.h
  * \ingroup Misc
  */
-#ifndef _VM_DUMP_H
-#define _VM_DUMP_H
+#pragma once
 
 #include <stdio.h>
 
@@ -11,9 +10,9 @@ extern int   vm_bug_debug;
 extern int   vm_bug_indent;
 extern FILE *vm_bug_stream;
 
-extern void vm_bug_report (void);
-extern void vm_bug_list (int skip, void *list);
-extern void vm_bug_abort_init (void);
+void vm_bug_report (void);
+void vm_bug_list (int skip, void *list);
+void vm_bug_abort_init (void);
 
 #define VM_ASSERT(expression)                                       \
         do {                                                        \
@@ -27,4 +26,3 @@ extern void vm_bug_abort_init (void);
           }                                                         \
         } while (0)
 
-#endif

@@ -30,8 +30,7 @@
 /**\file    getopt.h
  * \ingroup Misc
  */
-#ifndef _GETOPT_H_
-#define _GETOPT_H_
+#pragma once
 
 /**
  * GNU-like getopt_long() / getopt_long_only() with 4.4BSD optreset extension.
@@ -69,5 +68,3 @@ extern char *optarg;  /**< the argument to an option in `optsstring`. */
 extern int   optind;  /**< the index of the next element to be processed in `argv`. */
 extern int   opterr;  /**< if caller set this to zero, an error-message will never be printed. */
 extern int   optopt;  /**< on errors, an unrecognised option character is stored in `optopt`. */
-
-#endif  /* !_GETOPT_H_ */
