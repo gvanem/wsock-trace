@@ -22,15 +22,16 @@ CFLAGS += -Oy-                      \
           -I./mhook                 \
           -I$(LIBLOC_SRC)
 
-#
-# Extra CFLAGS for 'clang-cl':
-#
-ifneq ($(CC),cl)
-  CFLAGS += -Wno-pragma-pack            \
-            -Wno-missing-braces         \
-            -Wno-unused-function        \
+ifeq ($(CC),clang-cl)
+  CFLAGS += -Wno-pragma-pack             \
+            -Wno-missing-braces          \
+            -Wno-unused-function         \
+            -Wno-unused-variable         \
+            -Wno-unused-const-variable   \
+            -Wno-unused-but-set-global   \
+            -Wno-deprecated-declarations \
             -Wno-invalid-source-encoding \
-            -Wno-deprecated-declarations
+            -Wno-unknown-warning-option
 endif
 
 #
@@ -356,8 +357,6 @@ ifeq ($(CC),cl)
 else
   LIBLOC_CFLAGS += -Wno-macro-redefined           \
                    -Wno-shorten-64-to-32          \
-                   -Wno-unused-variable           \
-                   -Wno-unused-but-set-global     \
                    -Wno-int-to-pointer-cast       \
                    -Wno-void-pointer-to-int-cast  \
                    -Wno-conditional-uninitialized
