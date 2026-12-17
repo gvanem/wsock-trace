@@ -3,7 +3,6 @@
 
 #if defined(_WIN32)
 #include <windows.h>
-#include <stdlib.h>
 
 static HANDLE stdout_hnd = INVALID_HANDLE_VALUE;
 static CONSOLE_SCREEN_BUFFER_INFO console_info;

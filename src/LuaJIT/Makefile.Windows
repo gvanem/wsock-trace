@@ -17,7 +17,7 @@ LJ_IMP_LIB = lib/luajit-$(CPU).lib
 # From 'src/luajit_rolling.h':
 #
 VER_MAJOR = 2
-VER_MINOR = 1
+VER_MINOR = 0
 VER_MICRO = 0
 VERSION   = $(VER_MAJOR).$(VER_MINOR).$(VER_MICRO)
 
@@ -42,13 +42,12 @@ endif
 # Flags for '$(OBJ_DIR)/minilua.exe' generating '$(OBJ_DIR)/buildvm_arch.h'
 #
 vm_FLAGS = -LN -D JIT -D FFI -D WIN -D FPU -D VER= -D ENDIAN_LE
+vm_CODE  = src/vm_x86.dasc
 
 ifeq ($(CPU),x64)
   vm_FLAGS += -D P64
-  vm_CODE   = src/vm_x64.dasc
 else
   vm_FLAGS += -D SSE
-  vm_CODE   = src/vm_x86.dasc
 endif
 
 GENERATED = src/luajit.h
@@ -67,7 +66,6 @@ vpath %.c src
 
 LJ_LIB_SRC = $(addprefix src/, \
                lib_base.c      \
-               lib_buffer.c    \
                lib_math.c      \
                lib_bit.c       \
                lib_string.c    \
@@ -85,11 +83,9 @@ ALL_SRC = $(addprefix src/, \
             lj_alloc.c      \
             lj_api.c        \
             lj_asm.c        \
-            lj_assert.c     \
             lj_bc.c         \
             lj_bcread.c     \
             lj_bcwrite.c    \
-            lj_buf.c        \
             lj_carith.c     \
             lj_ccall.c      \
             lj_ccallback.c  \
@@ -122,15 +118,10 @@ ALL_SRC = $(addprefix src/, \
             lj_opt_sink.c   \
             lj_opt_split.c  \
             lj_parse.c      \
-            lj_prng.c       \
-            lj_profile.c    \
             lj_record.c     \
-            lj_serialize.c  \
             lj_snap.c       \
             lj_state.c      \
             lj_str.c        \
-            lj_strfmt.c     \
-            lj_strfmt_num.c \
             lj_strscan.c    \
             lj_tab.c        \
             lj_trace.c      \
@@ -305,7 +296,6 @@ $(addprefix $(OBJ_DIR)/, \
   lj_err.obj             \
   lj_gdbjit.obj          \
   lj_parse.obj           \
-  lj_profile.obj         \
   lj_record.obj          \
   lj_trace.obj): src/lj_debug.h src/lj_win.h
 

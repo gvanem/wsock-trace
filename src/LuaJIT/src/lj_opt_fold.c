@@ -2,7 +2,7 @@
 ** FOLD: Constant Folding, Algebraic Simplifications and Reassociation.
 ** ABCelim: Array Bounds Check Elimination.
 ** CSE: Common-Subexpression Elimination.
-** Copyright (C) 2005-2025 Mike Pall. See Copyright Notice in luajit.h
+** Copyright (C) 2005-2026 Mike Pall. See Copyright Notice in luajit.h
 */
 
 #define lj_opt_fold_c
@@ -14,21 +14,18 @@
 
 #if LJ_HASJIT
 
-#include "lj_buf.h"
 #include "lj_str.h"
 #include "lj_tab.h"
 #include "lj_ir.h"
 #include "lj_jit.h"
-#include "lj_ircall.h"
 #include "lj_iropt.h"
 #include "lj_trace.h"
 #if LJ_HASFFI
 #include "lj_ctype.h"
-#include "lj_carith.h"
 #endif
+#include "lj_carith.h"
 #include "lj_vm.h"
 #include "lj_strscan.h"
-#include "lj_strfmt.h"
 
 /* Here's a short description how the FOLD engine processes instructions:
 **
@@ -136,8 +133,8 @@
 /* Some local macros to save typing. Undef'd at the end. */
 #define IR(ref)		(&J->cur.ir[(ref)])
 #define fins		(&J->fold.ins)
-#define fleft		(J->fold.left)
-#define fright		(J->fold.right)
+#define fleft		(&J->fold.left)
+#define fright		(&J->fold.right)
 #define knumleft	(ir_knum(fleft)->n)
 #define knumright	(ir_knum(fright)->n)
 
@@ -158,14 +155,13 @@ typedef IRRef (LJ_FASTCALL *FoldFunc)(jit_State *J);
 
 /* Barrier to prevent folding across a GC step.
 ** GC steps can only happen at the head of a trace and at LOOP.
-** And the GC is only driven forward if there's at least one allocation.
+** And the GC is only driven forward if there is at least one allocation.
 */
 #define gcstep_barrier(J, ref) \
   ((ref) < J->chain[IR_LOOP] && \
    (J->chain[IR_SNEW] || J->chain[IR_XSNEW] || \
     J->chain[IR_TNEW] || J->chain[IR_TDUP] || \
-    J->chain[IR_CNEW] || J->chain[IR_CNEWI] || \
-    J->chain[IR_BUFSTR] || J->chain[IR_TOSTR] || J->chain[IR_CALLA]))
+    J->chain[IR_CNEW] || J->chain[IR_CNEWI] || J->chain[IR_TOSTR]))
 
 /* -- Constant folding for FP numbers ------------------------------------- */
 
@@ -173,6 +169,9 @@ LJFOLD(ADD KNUM KNUM)
 LJFOLD(SUB KNUM KNUM)
 LJFOLD(MUL KNUM KNUM)
 LJFOLD(DIV KNUM KNUM)
+LJFOLD(NEG KNUM KNUM)
+LJFOLD(ABS KNUM KNUM)
+LJFOLD(ATAN2 KNUM KNUM)
 LJFOLD(LDEXP KNUM KNUM)
 LJFOLD(MIN KNUM KNUM)
 LJFOLD(MAX KNUM KNUM)
@@ -181,15 +180,6 @@ LJFOLDF(kfold_numarith)
   lua_Number a = knumleft;
   lua_Number b = knumright;
   lua_Number y = lj_vm_foldarith(a, b, fins->o - IR_ADD);
-  return lj_ir_knum(J, y);
-}
-
-LJFOLD(NEG KNUM FLOAD)
-LJFOLD(ABS KNUM FLOAD)
-LJFOLDF(kfold_numabsneg)
-{
-  lua_Number a = knumleft;
-  lua_Number y = lj_vm_foldarith(a, a, fins->o - IR_ADD);
   return lj_ir_knum(J, y);
 }
 
@@ -212,34 +202,13 @@ LJFOLDF(kfold_fpmath)
   return lj_ir_knum(J, y);
 }
 
-LJFOLD(CALLN KNUM any)
-LJFOLDF(kfold_fpcall1)
-{
-  const CCallInfo *ci = &lj_ir_callinfo[fins->op2];
-  if (CCI_TYPE(ci) == IRT_NUM) {
-    double y = ((double (*)(double))ci->func)(knumleft);
-    return lj_ir_knum(J, y);
-  }
-  return NEXTFOLD;
-}
-
-LJFOLD(CALLN CARG IRCALL_atan2)
-LJFOLDF(kfold_fpcall2)
-{
-  if (irref_isk(fleft->op1) && irref_isk(fleft->op2)) {
-    const CCallInfo *ci = &lj_ir_callinfo[fins->op2];
-    double a = ir_knum(IR(fleft->op1))->n;
-    double b = ir_knum(IR(fleft->op2))->n;
-    double y = ((double (*)(double, double))ci->func)(a, b);
-    return lj_ir_knum(J, y);
-  }
-  return NEXTFOLD;
-}
-
-LJFOLD(POW KNUM KNUM)
+LJFOLD(POW KNUM KINT)
 LJFOLDF(kfold_numpow)
 {
-  return lj_ir_knum(J, lj_vm_foldarith(knumleft, knumright, IR_POW - IR_ADD));
+  lua_Number a = knumleft;
+  lua_Number b = (lua_Number)fright->i;
+  lua_Number y = lj_vm_foldarith(a, b, IR_POW - IR_ADD);
+  return lj_ir_knum(J, y);
 }
 
 /* Must not use kfold_kref for numbers (could be NaN). */
@@ -278,7 +247,7 @@ static int32_t kfold_intop(int32_t k1, int32_t k2, IROp op)
   case IR_BROR: k1 = (int32_t)lj_ror((uint32_t)k1, (k2 & 31)); break;
   case IR_MIN: k1 = k1 < k2 ? k1 : k2; break;
   case IR_MAX: k1 = k1 > k2 ? k1 : k2; break;
-  default: lj_assertX(0, "bad IR op %d", op); break;
+  default: lua_assert(0); break;
   }
   return k1;
 }
@@ -303,18 +272,17 @@ LJFOLDF(kfold_intarith)
   return INTFOLD(kfold_intop(fleft->i, fright->i, (IROp)fins->o));
 }
 
-/* Forward declaration. */
-static uint64_t kfold_int64arith(jit_State *J, uint64_t k1, uint64_t k2,
-				 IROp op);
-
 LJFOLD(ADDOV KINT KINT)
 LJFOLD(SUBOV KINT KINT)
 LJFOLD(MULOV KINT KINT)
 LJFOLDF(kfold_intovarith)
 {
-  int64_t k = kfold_int64arith(J, (int64_t)fleft->i, (int64_t)fright->i,
-		(IROp)((int)fins->o - (int)IR_ADDOV + (int)IR_ADD));
-  return checki32(k) ? INTFOLD(k) : FAILFOLD;
+  lua_Number n = lj_vm_foldarith((lua_Number)fleft->i, (lua_Number)fright->i,
+				 fins->o - IR_ADDOV);
+  int32_t k = lj_num2int(n);
+  if (n != (lua_Number)k)
+    return FAILFOLD;
+  return INTFOLD(k);
 }
 
 LJFOLD(BNOT KINT)
@@ -351,7 +319,7 @@ LJFOLDF(kfold_intcomp)
   case IR_ULE: return CONDFOLD((uint32_t)a <= (uint32_t)b);
   case IR_ABC:
   case IR_UGT: return CONDFOLD((uint32_t)a > (uint32_t)b);
-  default: lj_assertJ(0, "bad IR op %d", fins->o); return FAILFOLD;
+  default: lua_assert(0); return FAILFOLD;
   }
 }
 
@@ -365,25 +333,20 @@ LJFOLDF(kfold_intcomp0)
 
 /* -- Constant folding for 64 bit integers -------------------------------- */
 
-static uint64_t kfold_int64arith(jit_State *J, uint64_t k1, uint64_t k2,
-				 IROp op)
+static uint64_t kfold_int64arith(uint64_t k1, uint64_t k2, IROp op)
 {
-  UNUSED(J);
   switch (op) {
+#if LJ_64 || LJ_HASFFI
   case IR_ADD: k1 += k2; break;
   case IR_SUB: k1 -= k2; break;
-  case IR_MUL: k1 *= k2; break;
+#endif
 #if LJ_HASFFI
+  case IR_MUL: k1 *= k2; break;
   case IR_BAND: k1 &= k2; break;
   case IR_BOR: k1 |= k2; break;
   case IR_BXOR: k1 ^= k2; break;
-  case IR_BSHL: k1 <<= (k2 & 63); break;
-  case IR_BSHR: k1 >>= (k2 & 63); break;
-  case IR_BSAR: k1 = (uint64_t)((int64_t)k1 >> (k2 & 63)); break;
-  case IR_BROL: k1 = lj_rol(k1, (k2 & 63)); break;
-  case IR_BROR: k1 = lj_ror(k1, (k2 & 63)); break;
-  default: lj_assertJ(0, "bad IR op %d", op); break;
 #endif
+  default: UNUSED(k2); lua_assert(0); break;
   }
   return k1;
 }
@@ -396,7 +359,7 @@ LJFOLD(BOR KINT64 KINT64)
 LJFOLD(BXOR KINT64 KINT64)
 LJFOLDF(kfold_int64arith)
 {
-  return INT64FOLD(kfold_int64arith(J, ir_k64(fleft)->u64,
+  return INT64FOLD(kfold_int64arith(ir_k64(fleft)->u64,
 				    ir_k64(fright)->u64, (IROp)fins->o));
 }
 
@@ -418,7 +381,7 @@ LJFOLDF(kfold_int64arith2)
   }
   return INT64FOLD(k1);
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -429,12 +392,22 @@ LJFOLD(BROL KINT64 KINT)
 LJFOLD(BROR KINT64 KINT)
 LJFOLDF(kfold_int64shift)
 {
-#if LJ_HASFFI
+#if LJ_HASFFI || LJ_64
   uint64_t k = ir_k64(fleft)->u64;
   int32_t sh = (fright->i & 63);
-  return INT64FOLD(lj_carith_shift64(k, sh, fins->o - IR_BSHL));
+  switch ((IROp)fins->o) {
+  case IR_BSHL: k <<= sh; break;
+#if LJ_HASFFI
+  case IR_BSHR: k >>= sh; break;
+  case IR_BSAR: k = (uint64_t)((int64_t)k >> sh); break;
+  case IR_BROL: k = lj_rol(k, sh); break;
+  case IR_BROR: k = lj_ror(k, sh); break;
+#endif
+  default: lua_assert(0); break;
+  }
+  return INT64FOLD(k);
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -444,7 +417,7 @@ LJFOLDF(kfold_bnot64)
 #if LJ_HASFFI
   return INT64FOLD(~ir_k64(fleft)->u64);
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -454,7 +427,7 @@ LJFOLDF(kfold_bswap64)
 #if LJ_HASFFI
   return INT64FOLD(lj_bswap64(ir_k64(fleft)->u64));
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -479,10 +452,10 @@ LJFOLDF(kfold_int64comp)
   case IR_UGE: return CONDFOLD(a >= b);
   case IR_ULE: return CONDFOLD(a <= b);
   case IR_UGT: return CONDFOLD(a > b);
-  default: lj_assertJ(0, "bad IR op %d", fins->o); return FAILFOLD;
+  default: lua_assert(0); return FAILFOLD;
   }
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -494,7 +467,7 @@ LJFOLDF(kfold_int64comp0)
     return DROPFOLD;
   return NEXTFOLD;
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
@@ -508,7 +481,6 @@ LJFOLDF(kfold_snew_kptr)
 }
 
 LJFOLD(SNEW any KINT)
-LJFOLD(XSNEW any KINT)
 LJFOLDF(kfold_snew_empty)
 {
   if (fright->i == 0)
@@ -520,7 +492,7 @@ LJFOLD(STRREF KGC KINT)
 LJFOLDF(kfold_strref)
 {
   GCstr *str = ir_kstr(fleft);
-  lj_assertJ((MSize)fright->i <= str->len, "bad string ref");
+  lua_assert((MSize)fright->i <= str->len);
   return lj_ir_kkptr(J, (char *)strdata(str) + fright->i);
 }
 
@@ -538,7 +510,7 @@ LJFOLDF(kfold_strref_snew)
       PHIBARRIER(ir);
       fins->op2 = emitir(IRTI(IR_ADD), ir->op2, fins->op2); /* Clobbers fins! */
       fins->op1 = str;
-      fins->ot = IRT(IR_STRREF, IRT_PGC);
+      fins->ot = IRT(IR_STRREF, IRT_P32);
       return RETRYFOLD;
     }
   }
@@ -554,211 +526,6 @@ LJFOLDF(kfold_strcmp)
     return INTFOLD(lj_str_cmp(a, b));
   }
   return NEXTFOLD;
-}
-
-/* -- Constant folding and forwarding for buffers ------------------------- */
-
-/*
-** Buffer ops perform stores, but their effect is limited to the buffer
-** itself. Also, buffer ops are chained: a use of an op implies a use of
-** all other ops up the chain. Conversely, if an op is unused, all ops
-** up the chain can go unsed. This largely eliminates the need to treat
-** them as stores.
-**
-** Alas, treating them as normal (IRM_N) ops doesn't work, because they
-** cannot be CSEd in isolation. CSE for IRM_N is implicitly done in LOOP
-** or if FOLD is disabled.
-**
-** The compromise is to declare them as loads, emit them like stores and
-** CSE whole chains manually when the BUFSTR is to be emitted. Any chain
-** fragments left over from CSE are eliminated by DCE.
-**
-** The string buffer methods emit a USE instead of a BUFSTR to keep the
-** chain alive.
-*/
-
-LJFOLD(BUFHDR any any)
-LJFOLDF(bufhdr_merge)
-{
-  return fins->op2 == IRBUFHDR_WRITE ? CSEFOLD : EMITFOLD;
-}
-
-LJFOLD(BUFPUT any BUFSTR)
-LJFOLDF(bufput_bufstr)
-{
-  if ((J->flags & JIT_F_OPT_FWD)) {
-    IRRef hdr = fright->op2;
-    /* New buffer, no other buffer op inbetween and same buffer? */
-    if (fleft->o == IR_BUFHDR && fleft->op2 == IRBUFHDR_RESET &&
-	fleft->prev == hdr &&
-	fleft->op1 == IR(hdr)->op1 &&
-	!(irt_isphi(fright->t) && IR(hdr)->prev) &&
-	(!LJ_HASBUFFER || J->chain[IR_CALLA] < hdr)) {
-      IRRef ref = fins->op1;
-      IR(ref)->op2 = IRBUFHDR_APPEND;  /* Modify BUFHDR. */
-      IR(ref)->op1 = fright->op1;
-      return ref;
-    }
-    /* Replay puts to global temporary buffer. */
-    if (IR(hdr)->op2 == IRBUFHDR_RESET && !irt_isphi(fright->t)) {
-      IRIns *ir = IR(fright->op1);
-      /* For now only handle single string.reverse .lower .upper .rep. */
-      if (ir->o == IR_CALLL &&
-	  ir->op2 >= IRCALL_lj_buf_putstr_reverse &&
-	  ir->op2 <= IRCALL_lj_buf_putstr_rep) {
-	IRIns *carg1 = IR(ir->op1);
-	if (ir->op2 == IRCALL_lj_buf_putstr_rep) {
-	  IRIns *carg2 = IR(carg1->op1);
-	  if (carg2->op1 == hdr) {
-	    return lj_ir_call(J, ir->op2, fins->op1, carg2->op2, carg1->op2);
-	  }
-	} else if (carg1->op1 == hdr) {
-	  return lj_ir_call(J, ir->op2, fins->op1, carg1->op2);
-	}
-      }
-    }
-  }
-  return EMITFOLD;  /* Always emit, CSE later. */
-}
-
-LJFOLD(BUFPUT any any)
-LJFOLDF(bufput_kgc)
-{
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD) && fright->o == IR_KGC) {
-    GCstr *s2 = ir_kstr(fright);
-    if (s2->len == 0) {  /* Empty string? */
-      return LEFTFOLD;
-    } else {
-      if (fleft->o == IR_BUFPUT && irref_isk(fleft->op2) &&
-	  !irt_isphi(fleft->t)) {  /* Join two constant string puts in a row. */
-	GCstr *s1 = ir_kstr(IR(fleft->op2));
-	IRRef kref = lj_ir_kstr(J, lj_buf_cat2str(J->L, s1, s2));
-	/* lj_ir_kstr() may realloc the IR and invalidates any IRIns *. */
-	IR(fins->op1)->op2 = kref;  /* Modify previous BUFPUT. */
-	return fins->op1;
-      }
-    }
-  }
-  return EMITFOLD;  /* Always emit, CSE later. */
-}
-
-LJFOLD(BUFSTR any any)
-LJFOLDF(bufstr_kfold_cse)
-{
-  lj_assertJ(fleft->o == IR_BUFHDR || fleft->o == IR_BUFPUT ||
-	     fleft->o == IR_CALLL,
-	     "bad buffer constructor IR op %d", fleft->o);
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD)) {
-    if (fleft->o == IR_BUFHDR) {  /* No put operations? */
-      if (fleft->op2 == IRBUFHDR_RESET)  /* Empty buffer? */
-	return lj_ir_kstr(J, &J2G(J)->strempty);
-      fins->op1 = fleft->op1;
-      fins->op2 = fleft->prev;  /* Relies on checks in bufput_append. */
-      return CSEFOLD;
-    } else if (fleft->o == IR_BUFPUT) {
-      IRIns *irb = IR(fleft->op1);
-      if (irb->o == IR_BUFHDR && irb->op2 == IRBUFHDR_RESET)
-	return fleft->op2;  /* Shortcut for a single put operation. */
-    }
-  }
-  /* Try to CSE the whole chain. */
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_CSE)) {
-    IRRef ref = J->chain[IR_BUFSTR];
-    while (ref) {
-      IRIns *irs = IR(ref), *ira = fleft, *irb = IR(irs->op1);
-      while (ira->o == irb->o && ira->op2 == irb->op2) {
-	lj_assertJ(ira->o == IR_BUFHDR || ira->o == IR_BUFPUT ||
-		   ira->o == IR_CALLL || ira->o == IR_CARG,
-		   "bad buffer constructor IR op %d", ira->o);
-	if (ira->o == IR_BUFHDR && ira->op2 == IRBUFHDR_RESET)
-	  return ref;  /* CSE succeeded. */
-	if (ira->o == IR_CALLL && ira->op2 == IRCALL_lj_buf_puttab)
-	  break;
-	ira = IR(ira->op1);
-	irb = IR(irb->op1);
-      }
-      ref = irs->prev;
-    }
-  }
-  return EMITFOLD;  /* No CSE possible. */
-}
-
-LJFOLD(CALLL CARG IRCALL_lj_buf_putstr_reverse)
-LJFOLD(CALLL CARG IRCALL_lj_buf_putstr_upper)
-LJFOLD(CALLL CARG IRCALL_lj_buf_putstr_lower)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putquoted)
-LJFOLDF(bufput_kfold_op)
-{
-  if (irref_isk(fleft->op2)) {
-    const CCallInfo *ci = &lj_ir_callinfo[fins->op2];
-    SBuf *sb = lj_buf_tmp_(J->L);
-    sb = ((SBuf * (LJ_FASTCALL *)(SBuf *, GCstr *))ci->func)(sb,
-						       ir_kstr(IR(fleft->op2)));
-    fins->o = IR_BUFPUT;
-    fins->op1 = fleft->op1;
-    fins->op2 = lj_ir_kstr(J, lj_buf_tostr(sb));
-    return RETRYFOLD;
-  }
-  return EMITFOLD;  /* Always emit, CSE later. */
-}
-
-LJFOLD(CALLL CARG IRCALL_lj_buf_putstr_rep)
-LJFOLDF(bufput_kfold_rep)
-{
-  if (irref_isk(fleft->op2)) {
-    IRIns *irc = IR(fleft->op1);
-    if (irref_isk(irc->op2)) {
-      SBuf *sb = lj_buf_tmp_(J->L);
-      sb = lj_buf_putstr_rep(sb, ir_kstr(IR(irc->op2)), IR(fleft->op2)->i);
-      fins->o = IR_BUFPUT;
-      fins->op1 = irc->op1;
-      fins->op2 = lj_ir_kstr(J, lj_buf_tostr(sb));
-      return RETRYFOLD;
-    }
-  }
-  return EMITFOLD;  /* Always emit, CSE later. */
-}
-
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfxint)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfnum_int)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfnum_uint)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfnum)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfstr)
-LJFOLD(CALLL CARG IRCALL_lj_strfmt_putfchar)
-LJFOLDF(bufput_kfold_fmt)
-{
-  IRIns *irc = IR(fleft->op1);
-  lj_assertJ(irref_isk(irc->op2), "SFormat must be const");
-  if (irref_isk(fleft->op2)) {
-    SFormat sf = (SFormat)IR(irc->op2)->i;
-    IRIns *ira = IR(fleft->op2);
-    SBuf *sb = lj_buf_tmp_(J->L);
-    switch (fins->op2) {
-    case IRCALL_lj_strfmt_putfxint:
-      sb = lj_strfmt_putfxint(sb, sf, ir_k64(ira)->u64);
-      break;
-    case IRCALL_lj_strfmt_putfstr:
-      sb = lj_strfmt_putfstr(sb, sf, ir_kstr(ira));
-      break;
-    case IRCALL_lj_strfmt_putfchar:
-      sb = lj_strfmt_putfchar(sb, sf, ira->i);
-      break;
-    case IRCALL_lj_strfmt_putfnum_int:
-    case IRCALL_lj_strfmt_putfnum_uint:
-    case IRCALL_lj_strfmt_putfnum:
-    default: {
-      const CCallInfo *ci = &lj_ir_callinfo[fins->op2];
-      sb = ((SBuf * (*)(SBuf *, SFormat, lua_Number))ci->func)(sb, sf,
-							 ir_knum(ira)->n);
-      break;
-      }
-    }
-    fins->o = IR_BUFPUT;
-    fins->op1 = irc->op1;
-    fins->op2 = lj_ir_kstr(J, lj_buf_tostr(sb));
-    return RETRYFOLD;
-  }
-  return EMITFOLD;  /* Always emit, CSE later. */
 }
 
 /* -- Constant folding of pointer arithmetic ------------------------------ */
@@ -881,27 +648,40 @@ LJFOLD(CONV KNUM IRCONV_INT_NUM)
 LJFOLDF(kfold_conv_knum_int_num)
 {
   lua_Number n = knumleft;
-  if (irt_isguard(fins->t)) {
-    int64_t i64;
-    int32_t k;
-    if (lj_num2int_check(n, i64, k))
-      return INTFOLD(k);
-    /* We're about to create a guard which always fails, like CONV +1.5.
-    ** Some pathological loops cause this during LICM, e.g.:
-    **   local x,k,t = 0,1.5,{1,[1.5]=2}
-    **   for i=1,200 do x = x+ t[k]; k = k == 1 and 1.5 or 1 end
-    **   assert(x == 300)
-    */
-    return FAILFOLD;
+  if (!(fins->op2 & IRCONV_TRUNC)) {
+    int32_t k = lj_num2int(n);
+    if (irt_isguard(fins->t) && n != (lua_Number)k) {
+      /* We're about to create a guard which always fails, like CONV +1.5.
+      ** Some pathological loops cause this during LICM, e.g.:
+      **   local x,k,t = 0,1.5,{1,[1.5]=2}
+      **   for i=1,200 do x = x+ t[k]; k = k == 1 and 1.5 or 1 end
+      **   assert(x == 300)
+      */
+      return FAILFOLD;
+    }
+    return INTFOLD(k);
   } else {
-    return INTFOLD(lj_num2int(n));
+    return INTFOLD((int32_t)n);
   }
+}
+
+LJFOLD(CONV KNUM IRCONV_U32_NUM)
+LJFOLDF(kfold_conv_knum_u32_num)
+{
+#ifdef _MSC_VER
+  {  /* Workaround for MSVC bug. */
+    volatile uint32_t u = (uint32_t)knumleft;
+    return INTFOLD((int32_t)u);
+  }
+#else
+  return INTFOLD((int32_t)(uint32_t)knumleft);
+#endif
 }
 
 LJFOLD(CONV KNUM IRCONV_I64_NUM)
 LJFOLDF(kfold_conv_knum_i64_num)
 {
-  return INT64FOLD((uint64_t)lj_num2i64(knumleft));
+  return INT64FOLD((uint64_t)(int64_t)knumleft);
 }
 
 LJFOLD(CONV KNUM IRCONV_U64_NUM)
@@ -910,18 +690,16 @@ LJFOLDF(kfold_conv_knum_u64_num)
   return INT64FOLD(lj_num2u64(knumleft));
 }
 
-LJFOLD(TOSTR KNUM any)
+LJFOLD(TOSTR KNUM)
 LJFOLDF(kfold_tostr_knum)
 {
-  return lj_ir_kstr(J, lj_strfmt_num(J->L, ir_knum(fleft)));
+  return lj_ir_kstr(J, lj_str_fromnum(J->L, &knumleft));
 }
 
-LJFOLD(TOSTR KINT any)
+LJFOLD(TOSTR KINT)
 LJFOLDF(kfold_tostr_kint)
 {
-  return lj_ir_kstr(J, fins->op2 == IRTOSTR_INT ?
-		       lj_strfmt_int(J->L, fleft->i) :
-		       lj_strfmt_char(J->L, fleft->i));
+  return lj_ir_kstr(J, lj_str_fromint(J->L, fleft->i));
 }
 
 LJFOLD(STRTO KGC)
@@ -969,13 +747,13 @@ LJFOLDF(shortcut_round)
   return NEXTFOLD;
 }
 
-LJFOLD(ABS ABS FLOAD)
+LJFOLD(ABS ABS KNUM)
 LJFOLDF(shortcut_left)
 {
   return LEFTFOLD;  /* f(g(x)) ==> g(x) */
 }
 
-LJFOLD(ABS NEG FLOAD)
+LJFOLD(ABS NEG KNUM)
 LJFOLDF(shortcut_dropleft)
 {
   PHIBARRIER(fleft);
@@ -1055,10 +833,8 @@ LJFOLDF(simplify_nummuldiv_k)
   if (n == 1.0) {  /* x o 1 ==> x */
     return LEFTFOLD;
   } else if (n == -1.0) {  /* x o -1 ==> -x */
-    IRRef op1 = fins->op1;
-    fins->op2 = (IRRef1)lj_ir_ksimd(J, LJ_KSIMD_NEG);  /* Modifies fins. */
-    fins->op1 = op1;
     fins->o = IR_NEG;
+    fins->op2 = (IRRef1)lj_ir_knum_neg(J);
     return RETRYFOLD;
   } else if (fins->o == IR_MUL && n == 2.0) {  /* x * 2 ==> x + x */
     fins->o = IR_ADD;
@@ -1091,6 +867,8 @@ LJFOLD(MUL NEG NEG)
 LJFOLD(DIV NEG NEG)
 LJFOLDF(simplify_nummuldiv_negneg)
 {
+  if (fins->o == IR_DIV && (irt_isu32(fins->t) || irt_isu64(fins->t)))
+    return NEXTFOLD;
   PHIBARRIER(fleft);
   PHIBARRIER(fright);
   fins->op1 = fleft->op1;  /* (-a) o (-b) ==> a o b */
@@ -1098,17 +876,52 @@ LJFOLDF(simplify_nummuldiv_negneg)
   return RETRYFOLD;
 }
 
-LJFOLD(POW any KNUM)
-LJFOLDF(simplify_numpow_k)
+LJFOLD(POW any KINT)
+LJFOLDF(simplify_numpow_xk)
 {
-  if (knumright == 0.0)  /* x ^ 0 ==> 1 */
+  int32_t k = fright->i;
+  TRef ref = fins->op1;
+  if (k == 0)  /* x ^ 0 ==> 1 */
     return lj_ir_knum_one(J);  /* Result must be a number, not an int. */
-  else if (knumright == 1.0)  /* x ^ 1 ==> x */
+  if (k == 1)  /* x ^ 1 ==> x */
     return LEFTFOLD;
-  else if (knumright == 2.0)  /* x ^ 2 ==> x * x */
-    return emitir(IRTN(IR_MUL), fins->op1, fins->op1);
-  else
+  if ((uint32_t)(k+65536) > 2*65536u)  /* Limit code explosion. */
     return NEXTFOLD;
+  if (k < 0) {  /* x ^ (-k) ==> (1/x) ^ k. */
+    ref = emitir(IRTN(IR_DIV), lj_ir_knum_one(J), ref);
+    k = -k;
+  }
+  /* Unroll x^k for 1 <= k <= 65536. */
+  for (; (k & 1) == 0; k >>= 1)  /* Handle leading zeros. */
+    ref = emitir(IRTN(IR_MUL), ref, ref);
+  if ((k >>= 1) != 0) {  /* Handle trailing bits. */
+    TRef tmp = emitir(IRTN(IR_MUL), ref, ref);
+    for (; k != 1; k >>= 1) {
+      if (k & 1)
+	ref = emitir(IRTN(IR_MUL), ref, tmp);
+      tmp = emitir(IRTN(IR_MUL), tmp, tmp);
+    }
+    ref = emitir(IRTN(IR_MUL), ref, tmp);
+  }
+  return ref;
+}
+
+LJFOLD(POW KNUM any)
+LJFOLDF(simplify_numpow_kx)
+{
+  lua_Number n = knumleft;
+  if (n == 2.0) {  /* 2.0 ^ i ==> ldexp(1.0, tonum(i)) */
+    fins->o = IR_CONV;
+#if LJ_TARGET_X86ORX64
+    fins->op1 = fins->op2;
+    fins->op2 = IRCONV_NUM_INT;
+    fins->op2 = (IRRef1)lj_opt_fold(J);
+#endif
+    fins->op1 = (IRRef1)lj_ir_knum_one(J);
+    fins->o = IR_LDEXP;
+    return RETRYFOLD;
+  }
+  return NEXTFOLD;
 }
 
 /* -- Simplify conversions ------------------------------------------------ */
@@ -1124,6 +937,7 @@ LJFOLDF(shortcut_conv_num_int)
 }
 
 LJFOLD(CONV CONV IRCONV_INT_NUM)  /* _INT */
+LJFOLD(CONV CONV IRCONV_U32_NUM)  /* _U32*/
 LJFOLDF(simplify_conv_int_num)
 {
   /* Fold even across PHI to avoid expensive num->int conversions in loop. */
@@ -1144,24 +958,18 @@ LJFOLDF(simplify_conv_i64_num)
     fins->op2 = ((IRT_I64<<5)|IRT_INT|IRCONV_SEXT);
     return RETRYFOLD;
   } else if ((fleft->op2 & IRCONV_SRCMASK) == IRT_U32) {
-#if LJ_TARGET_X64
-    return fleft->op1;
-#else
     /* Reduce to a zero-extension. */
     fins->op1 = fleft->op1;
     fins->op2 = (IRT_I64<<5)|IRT_U32;
     return RETRYFOLD;
-#endif
   }
   return NEXTFOLD;
 }
 
 LJFOLD(CONV CONV IRCONV_INT_I64)  /* _INT or _U32 */
 LJFOLD(CONV CONV IRCONV_INT_U64)  /* _INT or _U32 */
-LJFOLD(CONV CONV IRCONV_INT_U32)  /* _INT or _U32 */
 LJFOLD(CONV CONV IRCONV_U32_I64)  /* _INT or _U32 */
 LJFOLD(CONV CONV IRCONV_U32_U64)  /* _INT or _U32 */
-LJFOLD(CONV CONV IRCONV_U32_INT)  /* _INT or _U32 */
 LJFOLDF(simplify_conv_int_i64)
 {
   int src;
@@ -1194,10 +1002,10 @@ LJFOLDF(simplify_tobit_conv)
 {
   /* Fold even across PHI to avoid expensive num->int conversions in loop. */
   if ((fleft->op2 & IRCONV_SRCMASK) == IRT_INT) {
-    lj_assertJ(irt_isnum(fleft->t), "expected TOBIT number arg");
+    lua_assert(irt_isnum(fleft->t));
     return fleft->op1;
   } else if ((fleft->op2 & IRCONV_SRCMASK) == IRT_U32) {
-    lj_assertJ(irt_isnum(fleft->t), "expected TOBIT number arg");
+    lua_assert(irt_isnum(fleft->t));
     fins->o = IR_CONV;
     fins->op1 = fleft->op1;
     fins->op2 = (IRT_INT<<5)|IRT_U32;
@@ -1206,13 +1014,14 @@ LJFOLDF(simplify_tobit_conv)
   return NEXTFOLD;
 }
 
-/* Shortcut floor/ceil/trunc + IRT_NUM <- integer conversion. */
+/* Shortcut floor/ceil/round + IRT_NUM <- IRT_INT/IRT_U32 conversion. */
 LJFOLD(FPMATH CONV IRFPM_FLOOR)
 LJFOLD(FPMATH CONV IRFPM_CEIL)
 LJFOLD(FPMATH CONV IRFPM_TRUNC)
 LJFOLDF(simplify_floor_conv)
 {
-  if ((uint32_t)(fleft->op2 & IRCONV_SRCMASK) - (uint32_t)IRT_I8 <= (uint32_t)(IRT_U64 - IRT_U8))
+  if ((fleft->op2 & IRCONV_SRCMASK) == IRT_INT ||
+      (fleft->op2 & IRCONV_SRCMASK) == IRT_U32)
     return LEFTFOLD;
   return NEXTFOLD;
 }
@@ -1236,7 +1045,7 @@ LJFOLDF(simplify_conv_sext)
   /* Use scalar evolution analysis results to strength-reduce sign-extension. */
   if (ref == J->scev.idx) {
     IRRef lo = J->scev.dir ? J->scev.start : J->scev.stop;
-    lj_assertJ(irt_isint(J->scev.t), "only int SCEV supported");
+    lua_assert(irt_isint(J->scev.t));
     if (lo && IR(lo)->o == IR_KINT && IR(lo)->i + ofs >= 0) {
     ok_reduce:
 #if LJ_TARGET_X64
@@ -1267,10 +1076,6 @@ LJFOLD(CONV SUB IRCONV_U32_U64)
 LJFOLD(CONV MUL IRCONV_U32_U64)
 LJFOLDF(simplify_conv_narrow)
 {
-#if LJ_64
-  UNUSED(J);
-  return NEXTFOLD;
-#else
   IROp op = (IROp)fleft->o;
   IRType t = irt_type(fins->t);
   IRRef op1 = fleft->op1, op2 = fleft->op2, mode = fins->op2;
@@ -1281,7 +1086,6 @@ LJFOLDF(simplify_conv_narrow)
   fins->op1 = op1;
   fins->op2 = op2;
   return RETRYFOLD;
-#endif
 }
 
 /* Special CSE rule for CONV. */
@@ -1317,27 +1121,8 @@ LJFOLDF(narrow_convert)
   /* Narrowing ignores PHIs and repeating it inside the loop is not useful. */
   if (J->chain[IR_LOOP])
     return NEXTFOLD;
-  lj_assertJ(fins->o != IR_CONV || (fins->op2&IRCONV_CONVMASK) != IRCONV_TOBIT,
-	     "unexpected CONV TOBIT");
+  lua_assert(fins->o != IR_CONV || (fins->op2&IRCONV_CONVMASK) != IRCONV_TOBIT);
   return lj_opt_narrow_convert(J);
-}
-
-LJFOLD(XSTORE any CONV)
-LJFOLDF(xstore_conv)
-{
-#if LJ_64
-  PHIBARRIER(fright);
-  if (!irt_is64(fins->t) &&
-      irt_type(fins->t) == (IRType)((fright->op2&IRCONV_DSTMASK)>>IRCONV_DSH) &&
-      ((fright->op2&IRCONV_SRCMASK) == IRT_I64 ||
-       (fright->op2&IRCONV_SRCMASK) == IRT_U64)) {
-    fins->op2 = fright->op1;
-    return RETRYFOLD;
-  }
-#else
-  UNUSED(J);
-#endif
-  return NEXTFOLD;
 }
 
 /* -- Integer algebraic simplifications ----------------------------------- */
@@ -1414,9 +1199,7 @@ static TRef simplify_intmul_k(jit_State *J, int32_t k)
   ** But this is mainly intended for simple address arithmetic.
   ** Also it's easier for the backend to optimize the original multiplies.
   */
-  if (k == 0) {  /* i * 0 ==> 0 */
-    return RIGHTFOLD;
-  } else if (k == 1) {  /* i * 1 ==> i */
+  if (k == 1) {  /* i * 1 ==> i */
     return LEFTFOLD;
   } else if ((k & (k-1)) == 0) {  /* i * 2^k ==> i << k */
     fins->o = IR_BSHL;
@@ -1429,7 +1212,9 @@ static TRef simplify_intmul_k(jit_State *J, int32_t k)
 LJFOLD(MUL any KINT)
 LJFOLDF(simplify_intmul_k32)
 {
-  if (fright->i >= 0)
+  if (fright->i == 0)  /* i * 0 ==> 0 */
+    return INTFOLD(0);
+  else if (fright->i > 0)
     return simplify_intmul_k(J, fright->i);
   return NEXTFOLD;
 }
@@ -1437,20 +1222,21 @@ LJFOLDF(simplify_intmul_k32)
 LJFOLD(MUL any KINT64)
 LJFOLDF(simplify_intmul_k64)
 {
-#if LJ_HASFFI
-  if (ir_kint64(fright)->u64 < 0x80000000u)
+  if (ir_kint64(fright)->u64 == 0)  /* i * 0 ==> 0 */
+    return INT64FOLD(0);
+#if LJ_64
+  /* NYI: SPLIT for BSHL and 32 bit backend support. */
+  else if (ir_kint64(fright)->u64 < 0x80000000u)
     return simplify_intmul_k(J, (int32_t)ir_kint64(fright)->u64);
-  return NEXTFOLD;
-#else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
 #endif
+  return NEXTFOLD;
 }
 
 LJFOLD(MOD any KINT)
 LJFOLDF(simplify_intmod_k)
 {
   int32_t k = fright->i;
-  lj_assertJ(k != 0, "integer mod 0");
+  lua_assert(k != 0);
   if (k > 0 && (k & (k-1)) == 0) {  /* i % (2^k) ==> i & (2^k-1) */
     fins->o = IR_BAND;
     fins->op2 = lj_ir_kint(J, k-1);
@@ -1699,15 +1485,6 @@ LJFOLDF(simplify_shiftk_andk)
     fins->op2 = (IRRef1)lj_ir_kint(J, k);
     fins->ot = IRTI(IR_BAND);
     return RETRYFOLD;
-  } else if (irk->o == IR_KINT64) {
-    uint64_t k = kfold_int64arith(J, ir_k64(irk)->u64, fright->i,
-				  (IROp)fins->o);
-    IROpT ot = fleft->ot;
-    fins->op1 = fleft->op1;
-    fins->op1 = (IRRef1)lj_opt_fold(J);
-    fins->op2 = (IRRef1)lj_ir_kint64(J, k);
-    fins->ot = ot;
-    return RETRYFOLD;
   }
   return NEXTFOLD;
 }
@@ -1721,47 +1498,6 @@ LJFOLDF(simplify_andk_shiftk)
       kfold_intop(-1, irk->i, (IROp)fleft->o) == fright->i)
     return LEFTFOLD;  /* (i o k1) & k2 ==> i, if (-1 o k1) == k2 */
   return NEXTFOLD;
-}
-
-LJFOLD(BAND BOR KINT)
-LJFOLD(BOR BAND KINT)
-LJFOLDF(simplify_andor_k)
-{
-  IRIns *irk = IR(fleft->op2);
-  PHIBARRIER(fleft);
-  if (irk->o == IR_KINT) {
-    int32_t k = kfold_intop(irk->i, fright->i, (IROp)fins->o);
-    /* (i | k1) & k2 ==> i & k2, if (k1 & k2) == 0. */
-    /* (i & k1) | k2 ==> i | k2, if (k1 | k2) == -1. */
-    if (k == (fins->o == IR_BAND ? 0 : -1)) {
-      fins->op1 = fleft->op1;
-      return RETRYFOLD;
-    }
-  }
-  return NEXTFOLD;
-}
-
-LJFOLD(BAND BOR KINT64)
-LJFOLD(BOR BAND KINT64)
-LJFOLDF(simplify_andor_k64)
-{
-#if LJ_HASFFI
-  IRIns *irk = IR(fleft->op2);
-  PHIBARRIER(fleft);
-  if (irk->o == IR_KINT64) {
-    uint64_t k = kfold_int64arith(J, ir_k64(irk)->u64, ir_k64(fright)->u64,
-				  (IROp)fins->o);
-    /* (i | k1) & k2 ==> i & k2, if (k1 & k2) == 0. */
-    /* (i & k1) | k2 ==> i | k2, if (k1 | k2) == -1. */
-    if (k == (fins->o == IR_BAND ? (uint64_t)0 : ~(uint64_t)0)) {
-      fins->op1 = fleft->op1;
-      return RETRYFOLD;
-    }
-  }
-  return NEXTFOLD;
-#else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
-#endif
 }
 
 /* -- Reassociation ------------------------------------------------------- */
@@ -1793,11 +1529,11 @@ LJFOLD(BOR BOR KINT64)
 LJFOLD(BXOR BXOR KINT64)
 LJFOLDF(reassoc_intarith_k64)
 {
-#if LJ_HASFFI
+#if LJ_HASFFI || LJ_64
   IRIns *irk = IR(fleft->op2);
   if (irk->o == IR_KINT64) {
-    uint64_t k = kfold_int64arith(J, ir_k64(irk)->u64, ir_k64(fright)->u64,
-				  (IROp)fins->o);
+    uint64_t k = kfold_int64arith(ir_k64(irk)->u64,
+				  ir_k64(fright)->u64, (IROp)fins->o);
     PHIBARRIER(fleft);
     fins->op1 = fleft->op1;
     fins->op2 = (IRRef1)lj_ir_kint64(J, k);
@@ -1805,25 +1541,18 @@ LJFOLDF(reassoc_intarith_k64)
   }
   return NEXTFOLD;
 #else
-  UNUSED(J); lj_assertJ(0, "FFI IR op without FFI"); return FAILFOLD;
+  UNUSED(J); lua_assert(0); return FAILFOLD;
 #endif
 }
 
+LJFOLD(MIN MIN any)
+LJFOLD(MAX MAX any)
 LJFOLD(BAND BAND any)
 LJFOLD(BOR BOR any)
 LJFOLDF(reassoc_dup)
 {
   if (fins->op2 == fleft->op1 || fins->op2 == fleft->op2)
     return LEFTFOLD;  /* (a o b) o a ==> a o b; (a o b) o b ==> a o b */
-  return NEXTFOLD;
-}
-
-LJFOLD(MIN MIN any)
-LJFOLD(MAX MAX any)
-LJFOLDF(reassoc_dup_minmax)
-{
-  if (fins->op2 == fleft->op2)
-    return LEFTFOLD;  /* (a o b) o b ==> a o b */
   return NEXTFOLD;
 }
 
@@ -1865,12 +1594,23 @@ LJFOLDF(reassoc_shift)
   return NEXTFOLD;
 }
 
+LJFOLD(MIN MIN KNUM)
+LJFOLD(MAX MAX KNUM)
 LJFOLD(MIN MIN KINT)
 LJFOLD(MAX MAX KINT)
 LJFOLDF(reassoc_minmax_k)
 {
   IRIns *irk = IR(fleft->op2);
-  if (irk->o == IR_KINT) {
+  if (irk->o == IR_KNUM) {
+    lua_Number a = ir_knum(irk)->n;
+    lua_Number y = lj_vm_foldarith(a, knumright, fins->o - IR_ADD);
+    if (a == y)  /* (x o k1) o k2 ==> x o k1, if (k1 o k2) == k1. */
+      return LEFTFOLD;
+    PHIBARRIER(fleft);
+    fins->op1 = fleft->op1;
+    fins->op2 = (IRRef1)lj_ir_knum(J, y);
+    return RETRYFOLD;  /* (x o k1) o k2 ==> x o (k1 o k2) */
+  } else if (irk->o == IR_KINT) {
     int32_t a = irk->i;
     int32_t y = kfold_intop(a, fright->i, fins->o);
     if (a == y)  /* (x o k1) o k2 ==> x o k1, if (k1 o k2) == k1. */
@@ -1880,6 +1620,24 @@ LJFOLDF(reassoc_minmax_k)
     fins->op2 = (IRRef1)lj_ir_kint(J, y);
     return RETRYFOLD;  /* (x o k1) o k2 ==> x o (k1 o k2) */
   }
+  return NEXTFOLD;
+}
+
+LJFOLD(MIN MAX any)
+LJFOLD(MAX MIN any)
+LJFOLDF(reassoc_minmax_left)
+{
+  if (fins->op2 == fleft->op1 || fins->op2 == fleft->op2)
+    return RIGHTFOLD;  /* (b o1 a) o2 b ==> b; (a o1 b) o2 b ==> b */
+  return NEXTFOLD;
+}
+
+LJFOLD(MIN any MAX)
+LJFOLD(MAX any MIN)
+LJFOLDF(reassoc_minmax_right)
+{
+  if (fins->op1 == fright->op1 || fins->op1 == fright->op2)
+    return LEFTFOLD;  /* a o2 (a o1 b) ==> a; a o2 (b o1 a) ==> a */
   return NEXTFOLD;
 }
 
@@ -2013,20 +1771,13 @@ LJFOLDF(comm_comp)
 
 LJFOLD(BAND any any)
 LJFOLD(BOR any any)
+LJFOLD(MIN any any)
+LJFOLD(MAX any any)
 LJFOLDF(comm_dup)
 {
   if (fins->op1 == fins->op2)  /* x o x ==> x */
     return LEFTFOLD;
   return fold_comm_swap(J);
-}
-
-LJFOLD(MIN any any)
-LJFOLD(MAX any any)
-LJFOLDF(comm_dup_minmax)
-{
-  if (fins->op1 == fins->op2)  /* x o x ==> x */
-    return LEFTFOLD;
-  return NEXTFOLD;
 }
 
 LJFOLD(BXOR any any)
@@ -2065,7 +1816,7 @@ LJFOLDF(merge_eqne_snew_kgc)
 {
   GCstr *kstr = ir_kstr(fright);
   int32_t len = (int32_t)kstr->len;
-  lj_assertJ(irt_isstr(fins->t), "bad equality IR type");
+  lua_assert(irt_isstr(fins->t));
 
 #if LJ_TARGET_UNALIGNED
 #define FOLD_SNEW_MAX_LEN	4  /* Handle string lengths 0, 1, 2, 3, 4. */
@@ -2129,7 +1880,7 @@ LJFOLD(HLOAD KKPTR)
 LJFOLDF(kfold_hload_kkptr)
 {
   UNUSED(J);
-  lj_assertJ(ir_kptr(fleft) == niltvg(J2G(J)), "expected niltv");
+  lua_assert(ir_kptr(fleft) == niltvg(J2G(J)));
   return TREF_NIL;
 }
 
@@ -2139,29 +1890,11 @@ LJFOLDX(lj_opt_fwd_hload)
 LJFOLD(ULOAD any)
 LJFOLDX(lj_opt_fwd_uload)
 
-LJFOLD(ALEN any any)
-LJFOLDX(lj_opt_fwd_alen)
-
-/* Try to merge UREFO/UREFC into referenced instruction. */
-static TRef merge_uref(jit_State *J, IRRef ref, IRIns* ir)
-{
-  if (ir->o == IR_UREFO && irt_isguard(ir->t)) {
-    /* Might be pointing to some other coroutine's stack.
-    ** And GC might shrink said stack, thereby repointing the upvalue.
-    ** GC might even collect said coroutine, thereby closing the upvalue.
-    */
-    if (gcstep_barrier(J, ref))
-      return EMITFOLD;  /* So cannot merge. */
-    /* Current fins wants a check, but ir doesn't have one. */
-    if ((irt_t(fins->t) & (IRT_GUARD|IRT_TYPE)) == (IRT_GUARD|IRT_PGC) &&
-	irt_type(ir->t) == IRT_IGC)
-      ir->t.irt += IRT_PGC-IRT_IGC;  /* So install a check. */
-  }
-  return ref;  /* Not a TRef, but the caller doesn't care. */
-}
+LJFOLD(CALLL any IRCALL_lj_tab_len)
+LJFOLDX(lj_opt_fwd_tab_len)
 
 /* Upvalue refs are really loads, but there are no corresponding stores.
-** So CSE is ok for them, except for guarded UREFO across a GC step.
+** So CSE is ok for them, except for UREFO across a GC step (see below).
 ** If the referenced function is const, its upvalue addresses are const, too.
 ** This can be used to improve CSE by looking for the same address,
 ** even if the upvalues originate from a different function.
@@ -2179,27 +1912,11 @@ LJFOLDF(cse_uref)
       if (irref_isk(ir->op1)) {
 	GCfunc *fn2 = ir_kfunc(IR(ir->op1));
 	if (gco2uv(gcref(fn2->l.uvptr[(ir->op2 >> 8)])) == uv) {
-	  return merge_uref(J, ref, ir);
+	  if (fins->o == IR_UREFO && gcstep_barrier(J, ref))
+	    break;
+	  return ref;
 	}
       }
-      ref = ir->prev;
-    }
-  }
-  return EMITFOLD;
-}
-
-/* Custom CSE for UREFO. */
-LJFOLD(UREFO any any)
-LJFOLDF(cse_urefo)
-{
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_CSE)) {
-    IRRef ref = J->chain[IR_UREFO];
-    IRRef lim = fins->op1;
-    IRRef2 op12 = (IRRef2)fins->op1 + ((IRRef2)fins->op2 << 16);
-    while (ref > lim) {
-      IRIns *ir = IR(ref);
-      if (ir->op12 == op12)
-	return merge_uref(J, ref, ir);
       ref = ir->prev;
     }
   }
@@ -2223,11 +1940,9 @@ LJFOLD(HREF TDUP KNUM)
 LJFOLDF(fwd_href_tdup)
 {
   TValue keyv;
-  cTValue *val;
   lj_ir_kvalue(J->L, &keyv, fright);
-  val = lj_tab_get(J->L, ir_ktab(IR(fleft->op1)), &keyv);
-  /* Check for either nil or the nil value marker in the template table. */
-  if ((tvisnil(val) || tvistab(val)) && lj_opt_fwd_href_nokey(J))
+  if (lj_tab_get(J->L, ir_ktab(IR(fleft->op1)), &keyv) == niltvg(J2G(J)) &&
+      lj_opt_fwd_href_nokey(J))
     return lj_ir_kkptr(J, niltvg(J2G(J)));
   return NEXTFOLD;
 }
@@ -2237,7 +1952,6 @@ LJFOLDF(fwd_href_tdup)
 ** an aliased table, as it may invalidate all of the pointers and fields.
 ** Only HREF needs the NEWREF check -- AREF and HREFK already depend on
 ** FLOADs. And NEWREF itself is treated like a store (see below).
-** LREF is constant (per trace) since coroutine switches are not inlined.
 */
 LJFOLD(FLOAD TNEW IRFL_TAB_ASIZE)
 LJFOLDF(fload_tab_tnew_asize)
@@ -2301,35 +2015,6 @@ LJFOLDF(fload_str_len_snew)
   return NEXTFOLD;
 }
 
-LJFOLD(FLOAD TOSTR IRFL_STR_LEN)
-LJFOLDF(fload_str_len_tostr)
-{
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD) && fleft->op2 == IRTOSTR_CHAR)
-    return INTFOLD(1);
-  return NEXTFOLD;
-}
-
-LJFOLD(FLOAD any IRFL_SBUF_W)
-LJFOLD(FLOAD any IRFL_SBUF_E)
-LJFOLD(FLOAD any IRFL_SBUF_B)
-LJFOLD(FLOAD any IRFL_SBUF_L)
-LJFOLD(FLOAD any IRFL_SBUF_REF)
-LJFOLD(FLOAD any IRFL_SBUF_R)
-LJFOLDF(fload_sbuf)
-{
-  TRef tr = lj_opt_fwd_fload(J);
-  return lj_opt_fwd_sbuf(J, tref_ref(tr)) ? tr : EMITFOLD;
-}
-
-/* The fast function ID of function objects is immutable. */
-LJFOLD(FLOAD KGC IRFL_FUNC_FFID)
-LJFOLDF(fload_func_ffid_kgc)
-{
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD))
-    return INTFOLD((int32_t)ir_kfunc(fleft)->c.ffid);
-  return NEXTFOLD;
-}
-
 /* The C type ID of cdata objects is immutable. */
 LJFOLD(FLOAD KGC IRFL_CDATA_CTYPEID)
 LJFOLDF(fload_cdata_typeid_kgc)
@@ -2370,14 +2055,22 @@ LJFOLD(FLOAD CNEWI IRFL_CDATA_INT)
 LJFOLD(FLOAD CNEWI IRFL_CDATA_INT64)
 LJFOLDF(fload_cdata_ptr_int64_cnew)
 {
-  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD))
-    return fleft->op2;  /* Fold even across PHI to avoid allocations. */
+  /* Fold even across PHI to avoid allocations. */
+  if (LJ_LIKELY(J->flags & JIT_F_OPT_FOLD)) {
+    IRRef ref = fleft->op2;
+    IRType1 st = IR(ref)->t, dt = fins->t;
+    if (fins->op2 == IRFL_CDATA_PTR || irt_sametype(st, dt))
+      return ref;
+    /* Add I32/U32 or I64/U64 conversion to preserve the destination type. */
+    fins->o = IR_CONV;
+    fins->op1 = ref;
+    fins->op2 = (irt_type(dt)<<5)|irt_type(st);
+    return RETRYFOLD;
+  }
   return NEXTFOLD;
 }
 
 LJFOLD(FLOAD any IRFL_STR_LEN)
-LJFOLD(FLOAD any IRFL_FUNC_ENV)
-LJFOLD(FLOAD any IRFL_THREAD_ENV)
 LJFOLD(FLOAD any IRFL_CDATA_CTYPEID)
 LJFOLD(FLOAD any IRFL_CDATA_PTR)
 LJFOLD(FLOAD any IRFL_CDATA_INT)
@@ -2397,7 +2090,7 @@ LJFOLDF(fwd_sload)
     TRef tr = lj_opt_cse(J);
     return tref_ref(tr) < J->chain[IR_RETF] ? EMITFOLD : tr;
   } else {
-    lj_assertJ(J->slot[fins->op1] != 0, "uninitialized slot accessed");
+    lua_assert(J->slot[fins->op1] != 0);
     return J->slot[fins->op1];
   }
 }
@@ -2428,9 +2121,14 @@ LJFOLDF(fold_base)
 
 /* Write barriers are amenable to CSE, but not across any incremental
 ** GC steps.
+**
+** The same logic applies to open upvalue references, because a stack
+** may be resized during a GC step (not the current stack, but maybe that
+** of a coroutine).
 */
 LJFOLD(TBAR any)
 LJFOLD(OBAR any any)
+LJFOLD(UREFO any any)
 LJFOLDF(barrier_tab)
 {
   TRef tr = lj_opt_cse(J);
@@ -2447,17 +2145,6 @@ LJFOLDF(barrier_tnew_tdup)
   if (fins->op1 < J->chain[IR_LOOP])  /* Except across a GC step. */
     return NEXTFOLD;
   return DROPFOLD;
-}
-
-/* -- Profiling ----------------------------------------------------------- */
-
-LJFOLD(PROF any any)
-LJFOLDF(prof)
-{
-  IRRef ref = J->chain[IR_PROF];
-  if (ref+1 == J->cur.nins)  /* Drop neighbouring IR_PROF. */
-    return ref;
-  return EMITFOLD;
 }
 
 /* -- Stores and allocations ---------------------------------------------- */
@@ -2482,10 +2169,8 @@ LJFOLD(XSTORE any any)
 LJFOLDX(lj_opt_dse_xstore)
 
 LJFOLD(NEWREF any any)  /* Treated like a store. */
-LJFOLD(TMPREF any any)
-LJFOLD(CALLA any any)
-LJFOLD(CALLL any any)  /* Safeguard fallback. */
 LJFOLD(CALLS any any)
+LJFOLD(CALLL any any)  /* Safeguard fallback. */
 LJFOLD(CALLXS any any)
 LJFOLD(XBAR)
 LJFOLD(RETF any any)  /* Modifies BASE. */
@@ -2529,9 +2214,8 @@ TRef LJ_FASTCALL lj_opt_fold(jit_State *J)
   IRRef ref;
 
   if (LJ_UNLIKELY((J->flags & JIT_F_OPT_MASK) != JIT_F_OPT_DEFAULT)) {
-    lj_assertJ(((JIT_F_OPT_FOLD|JIT_F_OPT_FWD|JIT_F_OPT_CSE|JIT_F_OPT_DSE) |
-		JIT_F_OPT_DEFAULT) == JIT_F_OPT_DEFAULT,
-	       "bad JIT_F_OPT_DEFAULT");
+    lua_assert(((JIT_F_OPT_FOLD|JIT_F_OPT_FWD|JIT_F_OPT_CSE|JIT_F_OPT_DSE) |
+		JIT_F_OPT_DEFAULT) == JIT_F_OPT_DEFAULT);
     /* Folding disabled? Chain to CSE, but not for loads/stores/allocs. */
     if (!(J->flags & JIT_F_OPT_FOLD) && irm_kind(lj_ir_mode[fins->o]) == IRM_N)
       return lj_opt_cse(J);
@@ -2556,14 +2240,10 @@ retry:
   if (fins->op1 >= J->cur.nk) {
     key += (uint32_t)IR(fins->op1)->o << 10;
     *fleft = *IR(fins->op1);
-    if (fins->op1 < REF_TRUE)
-      fleft[1] = IR(fins->op1)[1];
   }
   if (fins->op2 >= J->cur.nk) {
     key += (uint32_t)IR(fins->op2)->o;
     *fright = *IR(fins->op2);
-    if (fins->op2 < REF_TRUE)
-      fright[1] = IR(fins->op2)[1];
   } else {
     key += (fins->op2 & 0x3ffu);  /* Literal mask. Must include IRCONV_*MASK. */
   }
@@ -2593,7 +2273,7 @@ retry:
     return lj_ir_kint(J, fins->i);
   if (ref == FAILFOLD)
     lj_trace_err(J, LJ_TRERR_GFAIL);
-  lj_assertJ(ref == DROPFOLD, "bad fold result");
+  lua_assert(ref == DROPFOLD);
   return REF_DROP;
 }
 
