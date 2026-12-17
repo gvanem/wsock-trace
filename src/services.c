@@ -56,7 +56,7 @@
 /**
  * The protocol list and their names for decoding.
  */
-static const struct search_list protocol_list[] = {
+static const search_list protocol_list[] = {
                    { PROTO_UNKNOWN, "?"    },
                    { PROTO_UDP,     "udp"  },
                    { PROTO_TCP,     "tcp"  },
@@ -74,15 +74,15 @@ static const struct search_list protocol_list[] = {
  */
 
 /**
- * \struct service_entry
+ * \typedef service_entry
  * The structure for service-entries we read from a file.
  */
-struct service_entry {
-       char      name [MAX_SERV_LEN];  /**< name of `services` entry */
-       uint16_t  port;                 /**< the port on host order */
-       int       proto;                /**< A bitset of PROTO_UDP, PROTO_TCP etc. */
-       uint16_t  file_bits;            /**< which `g_cfg.services_file[]` is this entry from? */
-     };
+typedef struct service_entry {
+        char      name [MAX_SERV_LEN];  /**< name of `services` entry */
+        uint16_t  port;                 /**< the port on host order */
+        int       proto;                /**< A bitset of PROTO_UDP, PROTO_TCP etc. */
+        uint16_t  file_bits;            /**< which `g_cfg.services_file[]` is this entry from? */
+      } SERVICE_ENTRY;
 
 /**
  * The smartlist of services entries.
@@ -108,14 +108,14 @@ static int services_duplicates;
 /**
  * The filled structure from `fill_servent()`.
  */
-static struct servent ret_fill_servent;
+static SERVENT ret_fill_servent;
 
 /**
  * Add an entry to the given `smartlist_t` that becomes `services_list`.
  */
-static void add_entry (const struct service_entry *se)
+static void add_entry (const SERVICE_ENTRY *se)
 {
-  struct service_entry *copy = calloc (1, sizeof(*copy));
+  SERVICE_ENTRY *copy = calloc (1, sizeof(*copy));
 
   if (copy)
   {
@@ -195,8 +195,8 @@ static int compare_proto (int proto_a, int proto_b)
  */
 static int services_compare_port_proto (const void **_a, const void **_b)
 {
-  const struct service_entry *a = *_a;
-  const struct service_entry *b = *_b;
+  const SERVICE_ENTRY *a = *_a;
+  const SERVICE_ENTRY *b = *_b;
   int   rc = ((int)a->port - (int)b->port);
 
   if (rc == 0)
@@ -204,7 +204,7 @@ static int services_compare_port_proto (const void **_a, const void **_b)
 
   if (rc == 0 && copy_file_bits)
   {
-    struct service_entry *aa = (struct service_entry*) *_a;
+    SERVICE_ENTRY *aa = (SERVICE_ENTRY*) *_a;
     aa->file_bits |= b->file_bits;
   }
   return (rc);
@@ -216,8 +216,8 @@ static int services_compare_port_proto (const void **_a, const void **_b)
  */
 static int services_bsearch_port_proto (const void *key, const void **member)
 {
-  const struct service_entry *se     = *member;
-  const struct service_entry *lookup = key;
+  const SERVICE_ENTRY *se     = *member;
+  const SERVICE_ENTRY *lookup = key;
   int   rc = (int)lookup->port - (int)se->port;
 
   if (rc == 0 && (lookup->proto & PROTO_UNKNOWN) == 0)
@@ -232,9 +232,9 @@ static int services_bsearch_port_proto (const void *key, const void **member)
  * Parse a Wireshark style port/protocol string like `1/tcp/udp`
  * and encode the parts into a bitfield of `PROTO_x`. \see PROTO_UDP above.
  */
-static int parse_port_proto (struct service_entry *se, const char *value)
+static int parse_port_proto (SERVICE_ENTRY *se, const char *value)
 {
-  char the_rest [MAX_PROTOS_LEN+1] = { '\0' };
+  char the_rest [MAX_PROTOS_LEN + 1] = { '\0' };
   UINT port;
 
   if (sscanf(value, "%u/%" _STR(MAX_PROTOS_LEN) "s", &port, the_rest) == 2)
@@ -252,9 +252,9 @@ static int parse_port_proto (struct service_entry *se, const char *value)
  * \li Handle field 0 which is the service name.
  * \li Handle field 1 which is the port / protocol field. Like `1/tcp/udp`.
  */
-static int services_CSV_add (struct CSV_context *ctx, const char *value)
+static int services_CSV_add (CSV_context *ctx, const char *value)
 {
-  static struct service_entry se;
+  static SERVICE_ENTRY se;
 
   switch (ctx->field_num)
   {
@@ -288,7 +288,7 @@ static void services_file_dump (void)
 
   for (i = 0; i < max; i++)
   {
-    const struct service_entry *se = smartlist_get (services_list, i);
+    const SERVICE_ENTRY *se = smartlist_get (services_list, i);
     char  buf [100];
     char  files_bits [20] = "?";
     char *p = files_bits;
@@ -326,7 +326,7 @@ void services_file_exit (void)
  */
 void services_file_init (void)
 {
-  struct CSV_context ctx;
+  CSV_context ctx;
 
   assert (services_list == NULL);
   services_list = smartlist_new();
@@ -362,10 +362,10 @@ void services_file_init (void)
 }
 
 /**
- * Convert a `struct service_entry*` to a `struct servent*`.
+ * Convert a `SERVICE_ENTRY*` to a `SERVENT*`.
  * Does not support aliases.
  */
-static __inline const struct servent *fill_servent (const struct service_entry *se, int protocol)
+static __inline const SERVENT *fill_servent (const SERVICE_ENTRY *se, int protocol)
 {
   static char  name [MAX_SERV_LEN];
   static char  proto [MAX_PROTO_LEN];
@@ -393,11 +393,11 @@ static __inline const struct servent *fill_servent (const struct service_entry *
  *                        function fails to find a match.
  * \param[in] do_wstrace  true when this function is called from services_run_tests().
  */
-const struct servent *ws_getservbyport (uint16_t port, const char *protocol, bool fallback, bool do_wstrace)
+const SERVENT *ws_getservbyport (uint16_t port, const char *protocol, bool fallback, bool do_wstrace)
 {
-  const struct servent *ret = NULL;
-  const struct service_entry *se = NULL;
-  struct service_entry lookup;
+  const SERVENT *ret = NULL;
+  const SERVICE_ENTRY *se = NULL;
+  SERVICE_ENTRY lookup;
 
   lookup.port  = swap16 (port);
   lookup.proto = protocol ? encode_proto_str(protocol, false) : PROTO_UNKNOWN;
@@ -432,13 +432,12 @@ const struct servent *ws_getservbyport (uint16_t port, const char *protocol, boo
   return (ret);
 }
 
-
-struct test_table {
-       const char *service;
-       uint16_t    port;
-       const char *protocol;
-       void       *expect;
-     };
+typedef struct test_table {
+        const char *service;
+        uint16_t    port;
+        const char *protocol;
+        void       *expect;
+      } TEST_TABLE;
 
 /**
  * Test `ws_getservbyport()` with these service entries:
@@ -447,7 +446,7 @@ struct test_table {
  *  exp2  1022/udp/tcp/dccp/sctp   # RFC3692-style Experiment 2
  * ```
  */
-static const struct test_table services_tests[] = {
+static const TEST_TABLE services_tests[] = {
                  { "bgp",   179,  "tcp",  &ret_fill_servent },
                  { "bgp",   179,  "udp",  &ret_fill_servent },
                  { "bgp",   179,  "sctp", &ret_fill_servent },
@@ -482,8 +481,8 @@ static void services_run_tests (void)
 
   for (i = 0; i < DIM(services_tests); i++)
   {
-    const struct servent *se = ws_getservbyport (swap16(services_tests[i].port),
-                                                 services_tests[i].protocol, fallback, true);
+    const SERVENT *se = ws_getservbyport (swap16(services_tests[i].port),
+                                          services_tests[i].protocol, fallback, true);
     bool match = (se == services_tests[i].expect);
 
     C_printf ("~2%2d~0: %-4s/%5s: %s~0\n", i,

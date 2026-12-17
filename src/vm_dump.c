@@ -26,24 +26,24 @@ int   vm_bug_debug  = 0;
 int   vm_bug_indent = 0;
 FILE *vm_bug_stream;
 
-#define VM_BUG_INDENT   vm_bug_indent, ""
+// #define VM_BUG_INDENT   vm_bug_indent, ""
 
 #undef  TRACE
-#define TRACE(level, fmt, ...)                                        \
-        do {                                                          \
-          if (vm_bug_debug >= level) {                                \
-            fprintf (vm_bug_stream, "%*s%s(%u): ", vm_bug_indent, "", \
-                     __FILE__, __LINE__);                             \
-            fprintf (vm_bug_stream, fmt, ## __VA_ARGS__);             \
-          }                                                           \
+#define TRACE(level, fmt, ...)                                         \
+        do {                                                           \
+          if (vm_bug_debug >= level) {                                 \
+             fprintf (vm_bug_stream, "%*s%s(%u): ", vm_bug_indent, "", \
+                      __FILE__, __LINE__);                             \
+             fprintf (vm_bug_stream, fmt, ## __VA_ARGS__);             \
+          }                                                            \
         } while (0)
 
 #ifndef SYMOPT_DEBUG
-#define SYMOPT_DEBUG 0x80000000
+#define SYMOPT_DEBUG  0x80000000
 #endif
 
 #ifndef MAX_SYM_NAME
-#define MAX_SYM_NAME 2000
+#define MAX_SYM_NAME  2000
 #endif
 
 #if defined(__GNUC__) && defined(__i386__)
@@ -56,16 +56,6 @@ FILE *vm_bug_stream;
   }
   #define NtCurrentTeb() _NtCurrentTeb()
 #endif
-
-/**
- * \def DEF_WIN_FUNC
- *
- * Handy macro to both define and declare the function-pointer for
- * `dbghelp.dll`, `psapi.dll`, `tlhelp32.dll` and `kernel32.dll` functions.
- */
-#define DEF_WIN_FUNC(ret, f, args)  typedef ret (WINAPI *func_##f) args; \
-                                    static func_##f p_##f = NULL
-
 
 DEF_WIN_FUNC (DWORD,   SymSetOptions, (IN DWORD options));
 
@@ -100,15 +90,15 @@ DEF_WIN_FUNC (BOOL,    StackWalk64, (IN     DWORD                            Mac
 
 #define ADD_VALUE(func)  { 0, NULL, "dbghelp.dll", #func, (void**)&p_##func }
 
-static struct LoadTable sym_funcs[] = {
-              ADD_VALUE (SymInitialize),
-              ADD_VALUE (SymCleanup),
-              ADD_VALUE (SymGetModuleBase64),
-              ADD_VALUE (SymFromAddr),
-              ADD_VALUE (SymGetLineFromAddr64),
-              ADD_VALUE (SymSetOptions),
-              ADD_VALUE (StackWalk64)
-            };
+static LoadTable sym_funcs[] = {
+                 ADD_VALUE (SymInitialize),
+                 ADD_VALUE (SymCleanup),
+                 ADD_VALUE (SymGetModuleBase64),
+                 ADD_VALUE (SymFromAddr),
+                 ADD_VALUE (SymGetLineFromAddr64),
+                 ADD_VALUE (SymSetOptions),
+                 ADD_VALUE (StackWalk64)
+               };
 
 typedef struct thread_args {
         DWORD   tid;
@@ -117,13 +107,13 @@ typedef struct thread_args {
         int     max_frames;      /* How many addresses to trace */
         int     max_recursion;   /* How many recursive calls to trace */
         int     skip_frames;     /* How many initial frames NOT to trace */
-      } thread_args;
+      } THREAD_ARGS;
 
 static char our_module [_MAX_PATH];
 
 static void (*orig_abort_handler)(int) = SIG_DFL;
 
-static __declspec(noinline) void print_one_address (thread_args *args, DWORD64 addr)
+static __declspec(noinline) void print_one_address (THREAD_ARGS *args, DWORD64 addr)
 {
   SYMBOL_INFO    *info;
   char            buf [sizeof(*info) + MAX_SYM_NAME];
@@ -190,7 +180,7 @@ static __declspec(noinline) void print_one_address (thread_args *args, DWORD64 a
 
 static DWORD WINAPI dump_thread (void *arg)
 {
-  thread_args  args = *(thread_args*) arg;
+  THREAD_ARGS  args = *(THREAD_ARGS*) arg;
   HANDLE       proc, thr = NULL;
   CONTEXT      context;
   STACKFRAME64 frame;
@@ -343,7 +333,7 @@ static void init (void)
 
 void vm_bug_list (int skip_frames, void *list)
 {
-  thread_args arg;
+  THREAD_ARGS arg;
   HANDLE      th;
   DWORD       tid, flags;
 

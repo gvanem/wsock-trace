@@ -50,14 +50,14 @@ static smartlist_t *sock_list = NULL;
 
 /**
  * A mapping table of `"\\device\\harddiskvolume1\\x"` to paths.
- * A list of `device_to_path_entry`.
+ * A list of `DEVICE_TO_PATH_ENTRY`.
  */
 static smartlist_t *device_to_paths_map = NULL;
 
 typedef struct device_to_path_entry {
         char device [_MAX_PATH];
         char path [10];
-      } device_to_path_entry;
+      } DEVICE_TO_PATH_ENTRY;
 
 static void device_to_paths_map_remove_all (void)
 {
@@ -76,11 +76,11 @@ typedef struct sock_list_entry {
         int    family;      /**< the address family; AF_INET, AF_INET6, AF_UNIX */
         int    type;        /**< the procotol type; SOCK_STREAM, SOCK_DGRAM, SOCK_RAW, SOCK_RDM, SOCK_SEQPACKET */
         int    protocol;    /**< the protocol number; IPPROTO_IP, etc. */
-      } sock_list_entry;
+      } SOCK_LIST_ENTRY;
 
 void sock_list_add (SOCKET sock, int family, int type, int protocol)
 {
-  struct sock_list_entry *se;
+  SOCK_LIST_ENTRY *se;
 
   if (g_cfg.trace_level <= 0 || !sock_list)
      return;
@@ -106,7 +106,7 @@ void sock_list_remove (SOCKET sock)
   max = smartlist_len (sock_list);
   for (i = 0; i < max; i++)
   {
-    struct sock_list_entry *se = smartlist_get (sock_list, i);
+    SOCK_LIST_ENTRY *se = smartlist_get (sock_list, i);
 
     if (se && sock == se->sock)
     {
@@ -133,7 +133,7 @@ int sock_list_type (SOCKET sock, int *family, int *protocol)
   max = smartlist_len (sock_list);
   for (i = 0; i < max; i++)
   {
-    const struct sock_list_entry *se = smartlist_get (sock_list, i);
+    const SOCK_LIST_ENTRY *se = smartlist_get (sock_list, i);
 
     if (se && sock == se->sock)
     {
@@ -152,11 +152,11 @@ int sock_list_type (SOCKET sock, int *family, int *protocol)
  * 'GetLongPathName()'. Use a 32-bit CRC value to lookup an
  * entry in fname_cache_get().
  */
-struct file_name_entry {
-       char  *orig_name;
-       char  *real_name;
-       DWORD  crc32;
-     };
+typedef struct file_name_entry {
+        char  *orig_name;
+        char  *real_name;
+        DWORD  crc32;
+      } FILE_NAME_ENTRY;
 
 static smartlist_t *fname_list = NULL;
 static const char  *fname_cache_get (const char *fname);
@@ -212,7 +212,7 @@ void common_exit (void)
 
 #define ADD_VALUE(code,str) { code, #code, str }
 
-static const struct WSAE_search_list err_list[] = {
+static const WSAE_search_list err_list[] = {
   ADD_VALUE (WSAEINTR,           "Call interrupted"),
   ADD_VALUE (WSAEBADF,           "Bad file"),
   ADD_VALUE (WSAEACCES,          "Bad access"),
@@ -328,7 +328,7 @@ char *ws_strerror (DWORD err, char *buf, size_t len)
             }                                        \
           } while (0)
 
-  const struct WSAE_search_list *el = err_list;
+  const WSAE_search_list *el = err_list;
   size_t i = 0;
 
   if (err == 0)
@@ -433,16 +433,16 @@ char *win_strerror (DWORD err)
 /**
  * Handles dynamic loading and unloading of DLLs and their functions.
  */
-int load_dynamic_table (struct LoadTable *tab, int tab_size)
+int load_dynamic_table (LoadTable *tab, int tab_size)
 {
   int i, j;
 
   for (i = j = 0; i < tab_size; tab++, i++)
   {
-    const char             *is_opt;
-    const struct LoadTable *prev = i > 0 ? (tab - 1) : NULL;
-    HINSTANCE               mod_handle;
-    FARPROC                 func_addr;
+    const char      *is_opt;
+    const LoadTable *prev = i > 0 ? (tab - 1) : NULL;
+    HINSTANCE        mod_handle;
+    FARPROC          func_addr;
 
     if (prev && !stricmp(tab->mod_name, prev->mod_name))
          mod_handle = prev->mod_handle;
@@ -469,7 +469,7 @@ int load_dynamic_table (struct LoadTable *tab, int tab_size)
   return (i - j);
 }
 
-int unload_dynamic_table (struct LoadTable *tab, int tab_size)
+int unload_dynamic_table (LoadTable *tab, int tab_size)
 {
   int i, m_unload, f_unload;
 
@@ -495,7 +495,7 @@ int unload_dynamic_table (struct LoadTable *tab, int tab_size)
   return (i);
 }
 
-const struct LoadTable *find_dynamic_table (const struct LoadTable *tab, int tab_size, const char *func_name)
+const LoadTable *find_dynamic_table (const LoadTable *tab, int tab_size, const char *func_name)
 {
   int i;
 
@@ -530,7 +530,7 @@ char *_utoa10w (int value, int width, char *buf)
 /**
  * Search 'list' for 'value' and return it's name.
  */
-const char *list_lookup_name (unsigned value, const struct search_list *list, int num)
+const char *list_lookup_name (unsigned value, const search_list *list, int num)
 {
   static char buf [10];
 
@@ -547,7 +547,7 @@ const char *list_lookup_name (unsigned value, const struct search_list *list, in
 /**
  * Search 'list' for 'name' and return it's 'value'.
  */
-unsigned list_lookup_value (const char *name, const struct search_list *list, int num)
+unsigned list_lookup_value (const char *name, const search_list *list, int num)
 {
   while (num > 0 && list->name)
   {
@@ -559,7 +559,7 @@ unsigned list_lookup_value (const char *name, const struct search_list *list, in
   return (UINT_MAX);
 }
 
-const char *flags_decode (DWORD flags, const struct search_list *list, int num)
+const char *flags_decode (DWORD flags, const search_list *list, int num)
 {
   static char buf [400];
   char  *ret  = buf;
@@ -586,9 +586,9 @@ const char *flags_decode (DWORD flags, const struct search_list *list, int num)
  * Traverse `list` and check that all values are unique and no `value`
  * (except the last) is `UINT_MAX`.
  */
-int list_lookup_check (const struct search_list *list, int num, int *err_idx1, int *err_idx2)
+int list_lookup_check (const search_list *list, int num, int *err_idx1, int *err_idx2)
 {
-  const struct search_list *start = list;
+  const search_list *start = list;
   int   i, j;
 
   *err_idx1 = *err_idx2 = 0;
@@ -773,7 +773,7 @@ static const char *get_device_paths (int vol_idx, const char *volume, const char
   DWORD char_count = MAX_PATH;
   char  *p, *names = NULL;
   const char           *ret = NULL;
-  device_to_path_entry *map;
+  DEVICE_TO_PATH_ENTRY *map;
 
   while (1)
   {
@@ -869,7 +869,7 @@ static void get_device_to_paths_mapping (void)
 
 static char *get_path_from_volume (char *path, size_t size)
 {
-  device_to_path_entry *map;
+  DEVICE_TO_PATH_ENTRY *map;
   int    i, max = smartlist_len (device_to_paths_map);
   size_t len;
 
@@ -963,7 +963,7 @@ const char *get_path (const char    *apath,
     max = device_to_paths_map ? smartlist_len(device_to_paths_map) : 0;
     for (i = 0; i < max; i++)
     {
-      const device_to_path_entry *map = smartlist_get (device_to_paths_map, i);
+      const DEVICE_TO_PATH_ENTRY *map = smartlist_get (device_to_paths_map, i);
       TRACE (2, "path: '%s', device: '%s'\n", map->path, map->device);
     }
   }
@@ -1194,7 +1194,7 @@ const char *shorten_path (const char *path)
 
 static const char *fname_cache_get (const char *fname)
 {
-  const struct file_name_entry *fe;
+  const FILE_NAME_ENTRY *fe;
   DWORD crc32 = crc_bytes (fname, strlen(fname));
   int   i, max;
 
@@ -1218,7 +1218,7 @@ static const char *fname_cache_get (const char *fname)
  */
 static const char *fname_cache_add (const char *fname)
 {
-  struct file_name_entry *fn;
+  FILE_NAME_ENTRY *fn;
   size_t fn_len = strlen (fname);
   char   buf [_MAX_PATH];
 
@@ -1248,7 +1248,7 @@ static void fname_cache_dump (void)
 
   for (i = 0; i < max; i++)
   {
-    const struct file_name_entry *fn = smartlist_get (fname_list, i);
+    const FILE_NAME_ENTRY *fn = smartlist_get (fname_list, i);
 
     C_printf ("%2d: orig: '%s'\n"
               "    real: '%s',   CRC32: 0x%08lX\n",
@@ -1258,7 +1258,7 @@ static void fname_cache_dump (void)
 
 static void fname_cache_free_one (void *e)
 {
-  struct file_name_entry *fn = (struct file_name_entry*) e;
+  FILE_NAME_ENTRY *fn = (FILE_NAME_ENTRY*) e;
 
   free (fn->real_name);
   free (fn);

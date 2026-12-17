@@ -162,7 +162,7 @@ static size_t fw_indent_sz;
 /* Show statistics on the Console Title bar
  */
 static void fw_console_stats (void);
-static void print_ASN_info (const struct in_addr *ia4, const struct in6_addr *ia6, int extra_indent, str_put_func func);
+static void print_ASN_info (const IN_ADDR *ia4, const IN6_ADDR *ia6, int extra_indent, str_put_func func);
 
 typedef enum FW_STORE_TYPE {
              FW_STORE_TYPE_INVALID,
@@ -532,7 +532,7 @@ typedef struct FW_IPV4_SUBNET_LIST {
 typedef struct FW_IPV4_ADDRESS_RANGE {
         ULONG  dwBegin;
         ULONG  dwEnd;
-    } FW_IPV4_ADDRESS_RANGE;
+      } FW_IPV4_ADDRESS_RANGE;
 
 typedef struct FW_IPV4_RANGE_LIST {
         ULONG                  dwNumEntries;
@@ -992,106 +992,109 @@ typedef void (CALLBACK *_FWPM_NET_EVENT_CALLBACK3) (void                   *cont
 typedef void (CALLBACK *_FWPM_NET_EVENT_CALLBACK4) (void                   *context,
                                                     const _FWPM_NET_EVENT5 *event);
 
-/**
- * \def DEF_FUNC(ret, f, args)
- *  Macro to both define and declare the function-pointer.
- *
- * \param[in] ret   The return value of the typedef'ed function-pointer.
- * \param[in] func  The function name.
- * \param[in] args  The function arguments as a list of `(arg1, arg2, ...)`.
- */
-#define DEF_FUNC(ret, func, args)  typedef ret (WINAPI *func_##func) args; \
-                                   static func_##func  p_##func = NULL
-
 /*
  * "FwpUclnt.dll" typedefs and functions pointers:
  */
-DEF_FUNC (DWORD, FwpmNetEventSubscribe0, (HANDLE                               engine_handle,
-                                          const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
-                                          _FWPM_NET_EVENT_CALLBACK0            callback,
-                                          void                                *context,
-                                          HANDLE                              *events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventSubscribe0,
+                    (HANDLE                               engine_handle,
+                     const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
+                     _FWPM_NET_EVENT_CALLBACK0            callback,
+                     void                                *context,
+                     HANDLE                              *events_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventSubscribe1, (HANDLE                               engine_handle,
-                                          const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
-                                          _FWPM_NET_EVENT_CALLBACK1            callback,
-                                          void                                *context,
-                                          HANDLE                              *events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventSubscribe1,
+                    (HANDLE                               engine_handle,
+                     const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
+                     _FWPM_NET_EVENT_CALLBACK1            callback,
+                     void                                *context,
+                     HANDLE                              *events_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventSubscribe2, (HANDLE                               engine_handle,
-                                          const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
-                                          _FWPM_NET_EVENT_CALLBACK2            callback,
-                                          void                                *context,
-                                          HANDLE                              *events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventSubscribe2,
+                    (HANDLE                               engine_handle,
+                     const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
+                     _FWPM_NET_EVENT_CALLBACK2            callback,
+                     void                                *context,
+                     HANDLE                              *events_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventSubscribe3, (HANDLE                               engine_handle,
-                                          const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
-                                          _FWPM_NET_EVENT_CALLBACK3            callback,
-                                          void                                *context,
-                                          HANDLE                              *events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventSubscribe3,
+                    (HANDLE                               engine_handle,
+                     const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
+                     _FWPM_NET_EVENT_CALLBACK3            callback,
+                     void                                *context,
+                     HANDLE                              *events_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventSubscribe4, (HANDLE                               engine_handle,
-                                          const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
-                                          _FWPM_NET_EVENT_CALLBACK4            callback,
-                                          void                                *context,
-                                          HANDLE                              *events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventSubscribe4,
+                    (HANDLE                               engine_handle,
+                     const _FWPM_NET_EVENT_SUBSCRIPTION0 *subscription,
+                     _FWPM_NET_EVENT_CALLBACK4            callback,
+                     void                                *context,
+                     HANDLE                              *events_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventUnsubscribe0, (HANDLE engine_handle,
-                                            HANDLE events_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventUnsubscribe0,
+                    (HANDLE engine_handle,
+                     HANDLE events_handle));
 
-DEF_FUNC (DWORD, FwpmEngineOpen0, (const wchar_t             *server_name,
-                                   UINT32                     authn_service,
-                                   SEC_WINNT_AUTH_IDENTITY_W *auth_identity,
-                                   const FWPM_SESSION0       *session,
-                                   HANDLE                    *engine_handle));
+DEF_WIN_FUNC (DWORD, FwpmEngineOpen0,
+                    (const wchar_t             *server_name,
+                     UINT32                     authn_service,
+                     SEC_WINNT_AUTH_IDENTITY_W *auth_identity,
+                     const FWPM_SESSION0       *session,
+                     HANDLE                    *engine_handle));
 
-DEF_FUNC (DWORD, FwpmEngineSetOption0, (HANDLE             engine_handle,
-                                        FWPM_ENGINE_OPTION option,
-                                        const FWP_VALUE0  *new_value));
+DEF_WIN_FUNC (DWORD, FwpmEngineSetOption0,
+                    (HANDLE             engine_handle,
+                     FWPM_ENGINE_OPTION option,
+                     const FWP_VALUE0  *new_value));
 
-DEF_FUNC (DWORD, FwpmLayerGetById0, (HANDLE        engine_handle,
-                                     UINT16        id,
-                                     FWPM_LAYER0 **layer));
+DEF_WIN_FUNC (DWORD, FwpmLayerGetById0,
+                    (HANDLE        engine_handle,
+                     UINT16        id,
+                     FWPM_LAYER0 **layer));
 
-DEF_FUNC (DWORD, FwpmFilterGetById0, (HANDLE         engine_handle,
-                                      UINT64         id,
-                                      FWPM_FILTER0 **filter));
+DEF_WIN_FUNC (DWORD, FwpmFilterGetById0,
+                    (HANDLE         engine_handle,
+                     UINT64         id,
+                     FWPM_FILTER0 **filter));
 
-DEF_FUNC (void, FwpmFreeMemory0, (void **p));
+DEF_WIN_FUNC (void, FwpmFreeMemory0, (void **p));
 
-DEF_FUNC (DWORD, FwpmEngineClose0, (HANDLE engine_handle));
+DEF_WIN_FUNC (DWORD, FwpmEngineClose0, (HANDLE engine_handle));
 
-DEF_FUNC (DWORD, FwpmCalloutCreateEnumHandle0, (HANDLE                             engine_handle,
-                                                const FWPM_CALLOUT_ENUM_TEMPLATE0 *enum_template,
-                                                HANDLE                            *enum_handle));
+DEF_WIN_FUNC (DWORD, FwpmCalloutCreateEnumHandle0,
+                    (HANDLE                             engine_handle,
+                     const FWPM_CALLOUT_ENUM_TEMPLATE0 *enum_template,
+                     HANDLE                            *enum_handle));
 
-DEF_FUNC (DWORD, FwpmCalloutEnum0, (HANDLE           engine_handle,
-                                    HANDLE           enum_handle,
-                                    UINT32           num_entries_requested,
-                                    FWPM_CALLOUT0 ***entries,
-                                    UINT32          *num_entries_returned));
+DEF_WIN_FUNC (DWORD, FwpmCalloutEnum0,
+                    (HANDLE           engine_handle,
+                     HANDLE           enum_handle,
+                     UINT32           num_entries_requested,
+                     FWPM_CALLOUT0 ***entries,
+                     UINT32          *num_entries_returned));
 
-DEF_FUNC (DWORD, FwpmCalloutDestroyEnumHandle0, (HANDLE engine_handle,
-                                                 HANDLE enum_handle));
+DEF_WIN_FUNC (DWORD, FwpmCalloutDestroyEnumHandle0,
+                    (HANDLE engine_handle,
+                     HANDLE enum_handle));
 
 /*
  * For fw_dump_events():
  */
-DEF_FUNC (DWORD, FwpmNetEventCreateEnumHandle0,
-                  (HANDLE                                engine_handle,
-                   const _FWPM_NET_EVENT_ENUM_TEMPLATE0 *enum_template,
-                   HANDLE                               *enum_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventCreateEnumHandle0,
+                    (HANDLE                                engine_handle,
+                     const _FWPM_NET_EVENT_ENUM_TEMPLATE0 *enum_template,
+                     HANDLE                               *enum_handle));
 
-DEF_FUNC (DWORD, FwpmNetEventDestroyEnumHandle0, (HANDLE engine_handle,
-                                                  HANDLE enum_handle));
+DEF_WIN_FUNC (DWORD, FwpmNetEventDestroyEnumHandle0,
+                    (HANDLE engine_handle,
+                     HANDLE enum_handle));
 
 #define DEF_NetEventEnum(N) \
-        DEF_FUNC (DWORD, FwpmNetEventEnum##N,                           \
-                          (HANDLE                engine_handle,         \
-                           HANDLE                enum_handle,           \
-                           UINT32                num_entries_requested, \
-                           _FWPM_NET_EVENT##N ***entries,               \
-                           UINT32               *num_entries_returned))
+        DEF_WIN_FUNC (DWORD, FwpmNetEventEnum##N,                         \
+                            (HANDLE                engine_handle,         \
+                             HANDLE                enum_handle,           \
+                             UINT32                num_entries_requested, \
+                             _FWPM_NET_EVENT##N ***entries,               \
+                             UINT32               *num_entries_returned))
 DEF_NetEventEnum (0);
 DEF_NetEventEnum (1);
 DEF_NetEventEnum (2);
@@ -1102,38 +1105,36 @@ DEF_NetEventEnum (5);
 /*
  * "FirewallAPI.dll" typedefs and functions pointers:
  */
-DEF_FUNC (ULONG, FWOpenPolicyStore, (USHORT                   binary_version,
-                                     wchar_t                 *machine_or_GPO,
-                                     FW_STORE_TYPE           store_type,
-                                     FW_POLICY_ACCESS_RIGHT  access_right,
-                                     FW_POLICY_STORE_FLAGS   flags,
-                                     HANDLE                 *policy));
+DEF_WIN_FUNC (ULONG, FWOpenPolicyStore,
+                    (USHORT                   binary_version,
+                     wchar_t                 *machine_or_GPO,
+                     FW_STORE_TYPE           store_type,
+                     FW_POLICY_ACCESS_RIGHT  access_right,
+                     FW_POLICY_STORE_FLAGS   flags,
+                     HANDLE                 *policy));
 
-DEF_FUNC (ULONG, FWEnumFirewallRules, (HANDLE                 policy_store,
-                                       FW_RULE_STATUS_CLASS   filtered_by_status,
-                                       FW_PROFILE_TYPE        profile_filter,
-                                       FW_ENUM_RULES_FLAGS    flags,
-                                       ULONG                 *num_rules,
-                                       FW_RULE              **rules));
+DEF_WIN_FUNC (ULONG, FWEnumFirewallRules,
+                    (HANDLE                 policy_store,
+                     FW_RULE_STATUS_CLASS   filtered_by_status,
+                     FW_PROFILE_TYPE        profile_filter,
+                     FW_ENUM_RULES_FLAGS    flags,
+                     ULONG                 *num_rules,
+                     FW_RULE              **rules));
 
-DEF_FUNC (ULONG, FWStatusMessageFromStatusCode, (FW_RULE_STATUS status_code,
-                                                 wchar_t       *msg,
-                                                 ULONG         *msg_size));
+DEF_WIN_FUNC (ULONG, FWStatusMessageFromStatusCode,
+                    (FW_RULE_STATUS status_code,
+                     wchar_t       *msg,
+                     ULONG         *msg_size));
 
-DEF_FUNC (ULONG, FWFreeFirewallRules, (FW_RULE *pFwRules));
-DEF_FUNC (ULONG, FWClosePolicyStore, (HANDLE *policy_store));
-
-#undef DEF_FUNC
-
-// Add this 'FWQueryFirewallRules'?
+DEF_WIN_FUNC (ULONG, FWFreeFirewallRules, (FW_RULE *pFwRules));
+DEF_WIN_FUNC (ULONG, FWClosePolicyStore, (HANDLE *policy_store));
 
 /*
  * Add the function-pointer value `p_XXfunc` to the `fw_funcs[]` array.
  */
-#undef  ADD_VALUE
 #define ADD_VALUE(dll, func)   { true, NULL, dll, #func, (void**)&p_##func }
 
-static struct LoadTable fw_funcs[] = {
+static LoadTable fw_funcs[] = {
               ADD_VALUE ("FirewallAPI.dll", FWOpenPolicyStore),
               ADD_VALUE ("FirewallAPI.dll", FWClosePolicyStore),
               ADD_VALUE ("FirewallAPI.dll", FWEnumFirewallRules),
@@ -1162,7 +1163,6 @@ static struct LoadTable fw_funcs[] = {
               ADD_VALUE ("FwpUclnt.dll",    FwpmNetEventEnum3),
               ADD_VALUE ("FwpUclnt.dll",    FwpmNetEventEnum4),
               ADD_VALUE ("FwpUclnt.dll",    FwpmNetEventEnum5),
-              ADD_VALUE ("kernel32.dll",    GetSystemTimePreciseAsFileTime),
             };
 
 /*
@@ -1171,7 +1171,7 @@ static struct LoadTable fw_funcs[] = {
 #undef  ADD_VALUE
 #define ADD_VALUE(v)  { _FWPM_NET_EVENT_TYPE_##v, "FWPM_NET_EVENT_TYPE_" #v }
 
-static const struct search_list events[] = {
+static const search_list events[] = {
                     ADD_VALUE (CLASSIFY_DROP),
                     ADD_VALUE (CLASSIFY_ALLOW),
                     ADD_VALUE (CAPABILITY_DROP),
@@ -1192,7 +1192,7 @@ static const struct search_list events[] = {
 #undef  ADD_VALUE
 #define ADD_VALUE(v)  { FWPM_NET_EVENT_FLAG_##v, "FWPM_NET_EVENT_FLAG_" #v }
 
-static const struct search_list ev_flags[] = {
+static const search_list ev_flags[] = {
                     ADD_VALUE (IP_PROTOCOL_SET),
                     ADD_VALUE (LOCAL_ADDR_SET),
                     ADD_VALUE (REMOTE_ADDR_SET),
@@ -1215,7 +1215,7 @@ static const struct search_list ev_flags[] = {
 #undef  ADD_VALUE
 #define ADD_VALUE(v)  { FWP_DIRECTION_##v, #v }
 
-static const struct search_list directions[] = {
+static const search_list directions[] = {
                     ADD_VALUE (IN),
                     ADD_VALUE (INBOUND),
                     ADD_VALUE (OUT),
@@ -1276,7 +1276,7 @@ static const struct search_list directions[] = {
 
 /* Enter flags with highest bit first.
  */
-static const struct search_list callout_flags[] = {
+static const search_list callout_flags[] = {
                     ADD_VALUE (FWPM_CALLOUT_FLAG_REGISTERED),
                     ADD_VALUE (FWPM_CALLOUT_FLAG_USES_PROVIDER_CONTEXT),
                     ADD_VALUE (FWPM_CALLOUT_FLAG_PERSISTENT),
@@ -1318,54 +1318,54 @@ static const char  *SpamHaus_URL = "https://www.spamhaus.org/sbl/query";
 
 /**
  * \def MAX_DOMAIN_SZ
- *  Maximum size of a `domain` name in a `struct SID_entry`.
+ *  Maximum size of a `domain` name in a `SID_entry`.
  *
  * \def MAX_ACCOUNT_SZ
- *  Maximum size of an `account` name in a `struct SID_entry`.
+ *  Maximum size of an `account` name in a `SID_entry`.
  */
 #define MAX_DOMAIN_SZ    20
 #define MAX_ACCOUNT_SZ  100
 
 /**
- * \struct SID_entry
+ * \typedef SID_entry
  * A cache of SIDs for `print_user_id()` and `print_package_id()`.<br>
  * SIDs = *Security Identifier*.
  */
-struct SID_entry {
-       SID  *sid_copy;                 /**< A copy of the SID used to create this entry */
-       char *sid_str;                  /**< A string representing this SID */
-       char  domain [MAX_DOMAIN_SZ];   /**< The `domain`-name it belongs to */
-       char  account[MAX_ACCOUNT_SZ];  /**< The `domain\\user` it belongs to */
-     };
+typedef struct SID_entry {
+        SID  *sid_copy;                 /**< A copy of the SID used to create this entry */
+        char *sid_str;                  /**< A string representing this SID */
+        char  domain [MAX_DOMAIN_SZ];   /**< The `domain`-name it belongs to */
+        char  account[MAX_ACCOUNT_SZ];  /**< The `domain\\user` it belongs to */
+      } SID_entry;
 
 static smartlist_t *SID_entries;             /**< A dynamic list of `SID_entry` items */
 static char         fw_logged_on_user [100]; /**< The name of the logged on user */
 
-static struct SID_entry *lookup_or_add_SID (SID *sid);
+static SID_entry *lookup_or_add_SID (SID *sid);
 
 /**
- * \struct rule_entry
+ * \typedef rule_entry
  * The structure of a "Firewall Rule" from the Registry.
  */
-struct rule_entry {
-       char                   *name;
-       char                   *data;
-       char                   *action;
-       char                   *dir;
-       char                   *app;
-       bool                    app_exist;
-       bool                    app_native;
-       char                   *embed_ctxt;
-       char                   *app_pkg_id;
-       const struct SID_entry *se;          /**< An element from `*SID_entries` */
-       unsigned                protocol;
-       struct in_addr          RA4;
-       struct in6_addr         RA6;
-       int                     RA4_cidr_len;
-       int                     RA6_cidr_len;
-     };
+typedef struct rule_entry {
+        char       *name;
+        char       *data;
+        char       *action;
+        char       *dir;
+        char       *app;
+        bool        app_exist;
+        bool        app_native;
+        char       *embed_ctxt;
+        char       *app_pkg_id;
+        SID_entry  *se;          /**< An element from `*SID_entries` */
+        unsigned    protocol;
+        IN_ADDR     RA4;
+        IN6_ADDR    RA6;
+        int         RA4_cidr_len;
+        int         RA6_cidr_len;
+      } RULE_ENTRY;
 
-/** A dynamic list of orphaned items among `rule_entry` and `prog_rule` items.
+/** A dynamic list of orphaned items among `RULE_ENTRY` and `prog_rule` items.
  */
 static smartlist_t *rule_orphans;
 
@@ -1408,15 +1408,15 @@ static void fw_check_n_format (bool init, bool push)
 }
 
 /**
- * \struct filter_entry
+ * \typedef FILTER_ENTRY
  * A cache of filter-IDs and names for `print_filter_rule0()`, `print_filter_rule2()` and `print_layer_item0()`.
  */
-struct filter_entry {
-       UINT64 value;        /**< The filter-value of this item */
-       char   name [50];    /**< The filter-name of this item. Could be a program-name */
-     };
+typedef struct filter_entry {
+        UINT64 value;        /**< The filter-value of this item */
+        char   name [50];    /**< The filter-name of this item. Could be a program-name */
+      } FILTER_ENTRY;
 
-static smartlist_t *filter_entries;  /**< A dynamic list of `struct filter_entry` items */
+static smartlist_t *filter_entries;  /**< A dynamic list of `FILTER_ENTRY` items */
 
 static char  fw_buf [2000];
 static char *fw_ptr  = fw_buf;
@@ -1620,10 +1620,7 @@ static const char *get_time_string (const FILETIME *ts, char *time_str)
   {
     FILETIME _ts;
 
-    if (p_GetSystemTimePreciseAsFileTime)
-        (*p_GetSystemTimePreciseAsFileTime) (&_ts);
-    else GetSystemTimeAsFileTime (&_ts);
-
+    cpu_GetSystemTimePreciseAsFileTime (&_ts);
     ref_ts = FILETIME_to_usec (&_ts);
     return (time_str);
   }
@@ -1675,7 +1672,7 @@ static const char *get_time_string (const FILETIME *ts, char *time_str)
 /**
  * Beep the speaker.
  */
-static void fw_play_sound (const struct FREQ_MILLISEC *sound)
+static void fw_play_sound (const FREQ_MILLISEC *sound)
 {
   if (!g_cfg.FIREWALL.enable || !g_cfg.FIREWALL.sound.enable)
      return;
@@ -1696,7 +1693,7 @@ static void fw_play_sound (const struct FREQ_MILLISEC *sound)
  */
 static bool fw_load_funcs (void)
 {
-  const struct LoadTable *tab = fw_funcs;
+  const LoadTable *tab = fw_funcs;
   int   functions_needed = DIM(fw_funcs) - (4 + 5);
   int   i, num;
 
@@ -1795,7 +1792,7 @@ static bool fw_init (void)
  */
 static void fw_SID_free (void *_e)
 {
-  struct SID_entry *e = (struct SID_entry*) _e;
+  SID_entry *e = (SID_entry*) _e;
 
   if (e->sid_str)
      LocalFree (e->sid_str);
@@ -1804,11 +1801,11 @@ static void fw_SID_free (void *_e)
 
 /**
  * `smartlist_wipe()` helper.
- * Free an item in a `rule_entry` smartlist.
+ * Free an item in a `RULE_ENTRY` smartlist.
  */
 static void fw_rule_free (void *_r)
 {
-  struct rule_entry *r = (struct rule_entry*) _r;
+  RULE_ENTRY *r = (RULE_ENTRY*) _r;
 
   FREE (r->name);
   FREE (r->data);
@@ -2323,11 +2320,11 @@ static char *add_app (const char *app, bool *exist, bool *is_native)
  *   v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=17|Profile=Private|App=F:\gv\dx-radio\pothos-sdr\bin\gqrx.exe|...
  * ```
  */
-static struct rule_entry *parse_program_rule (const char *rule_name, const char *rule_value)
+static RULE_ENTRY *parse_program_rule (const char *rule_name, const char *rule_value)
 {
-  char  *strtok_end, *ver_str, *action_str, *active_str, *dir_str, *rule;
-  struct rule_entry *r;
-  size_t rule_sz;
+  char       *strtok_end, *ver_str, *action_str, *active_str, *dir_str, *rule;
+  RULE_ENTRY *r;
+  size_t      rule_sz;
 
   /* Create a copy of 'rule_value'
    */
@@ -2419,7 +2416,7 @@ static struct rule_entry *parse_program_rule (const char *rule_name, const char 
 /**
  * Print the Firewall rules.
  */
-static void print_program_rule (struct rule_entry *r, bool RA4_only)
+static void print_program_rule (RULE_ENTRY *r, bool RA4_only)
 {
   char proto_str [10];
 
@@ -2526,7 +2523,7 @@ static int rule_compare_name (const void **_a, const void **_b)
 
 static int fw_enumerate_programs (const char *key_name, smartlist_t *rule_entries, bool RA4_only)
 {
-  struct rule_entry *r;
+  RULE_ENTRY *r;
   HKEY   key = NULL;
   DWORD  num, rc, ret;
   int    i, max;
@@ -2664,11 +2661,6 @@ static int fw_enumerate_rules (void)
  *
  * \see `get_callout_layer_name()` and how it is used in `fw_enumerate_callouts()`.
  */
-struct GUID_search_list2 {
-       const GUID *guid;
-       const char *name;
-     };
-
 #define _DEFINE_GUID(name, dw, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8) \
          static const GUID _##name = {                                 \
                       dw, w1, w2, { b1, b2, b3, b4, b5, b6, b7, b8 }   \
@@ -3252,113 +3244,113 @@ _DEFINE_GUID (FWPM_LAYER_INBOUND_RESERVED2,
 #undef  ADD_VALUE
 #define ADD_VALUE(v)  { &_FWPM_LAYER_##v, "FWPM_LAYER_" #v }
 
-static const struct GUID_search_list2 fwpm_GUIDs[] = {
-                    ADD_VALUE (INBOUND_IPPACKET_V4),
-                    ADD_VALUE (INBOUND_IPPACKET_V4_DISCARD),
-                    ADD_VALUE (INBOUND_IPPACKET_V6),
-                    ADD_VALUE (INBOUND_IPPACKET_V6_DISCARD),
-                    ADD_VALUE (INBOUND_TRANSPORT_V4),
-                    ADD_VALUE (INBOUND_TRANSPORT_V4_DISCARD),
-                    ADD_VALUE (INBOUND_TRANSPORT_V6),
-                    ADD_VALUE (INBOUND_TRANSPORT_V6_DISCARD),
-                    ADD_VALUE (INBOUND_TRANSPORT_FAST),
-                    ADD_VALUE (INBOUND_ICMP_ERROR_V4),
-                    ADD_VALUE (INBOUND_ICMP_ERROR_V4_DISCARD),
-                    ADD_VALUE (INBOUND_ICMP_ERROR_V6),
-                    ADD_VALUE (INBOUND_ICMP_ERROR_V6_DISCARD),
-                    ADD_VALUE (INBOUND_MAC_FRAME_ETHERNET),
-                    ADD_VALUE (INBOUND_MAC_FRAME_NATIVE),
-                    ADD_VALUE (INBOUND_MAC_FRAME_NATIVE_FAST),
-                    ADD_VALUE (INBOUND_RESERVED2),
+static const GUID_search_list2 fwpm_GUIDs[] = {
+                  ADD_VALUE (INBOUND_IPPACKET_V4),
+                  ADD_VALUE (INBOUND_IPPACKET_V4_DISCARD),
+                  ADD_VALUE (INBOUND_IPPACKET_V6),
+                  ADD_VALUE (INBOUND_IPPACKET_V6_DISCARD),
+                  ADD_VALUE (INBOUND_TRANSPORT_V4),
+                  ADD_VALUE (INBOUND_TRANSPORT_V4_DISCARD),
+                  ADD_VALUE (INBOUND_TRANSPORT_V6),
+                  ADD_VALUE (INBOUND_TRANSPORT_V6_DISCARD),
+                  ADD_VALUE (INBOUND_TRANSPORT_FAST),
+                  ADD_VALUE (INBOUND_ICMP_ERROR_V4),
+                  ADD_VALUE (INBOUND_ICMP_ERROR_V4_DISCARD),
+                  ADD_VALUE (INBOUND_ICMP_ERROR_V6),
+                  ADD_VALUE (INBOUND_ICMP_ERROR_V6_DISCARD),
+                  ADD_VALUE (INBOUND_MAC_FRAME_ETHERNET),
+                  ADD_VALUE (INBOUND_MAC_FRAME_NATIVE),
+                  ADD_VALUE (INBOUND_MAC_FRAME_NATIVE_FAST),
+                  ADD_VALUE (INBOUND_RESERVED2),
 
-                    ADD_VALUE (OUTBOUND_IPPACKET_V4),
-                    ADD_VALUE (OUTBOUND_IPPACKET_V4_DISCARD),
-                    ADD_VALUE (OUTBOUND_IPPACKET_V6),
-                    ADD_VALUE (OUTBOUND_IPPACKET_V6_DISCARD),
-                    ADD_VALUE (OUTBOUND_TRANSPORT_V4),
-                    ADD_VALUE (OUTBOUND_TRANSPORT_V4_DISCARD),
-                    ADD_VALUE (OUTBOUND_TRANSPORT_V6),
-                    ADD_VALUE (OUTBOUND_TRANSPORT_V6_DISCARD),
-                    ADD_VALUE (OUTBOUND_ICMP_ERROR_V4),
-                    ADD_VALUE (OUTBOUND_ICMP_ERROR_V4_DISCARD),
-                    ADD_VALUE (OUTBOUND_ICMP_ERROR_V6),
-                    ADD_VALUE (OUTBOUND_ICMP_ERROR_V6_DISCARD),
-                    ADD_VALUE (OUTBOUND_MAC_FRAME_ETHERNET),
-                    ADD_VALUE (OUTBOUND_MAC_FRAME_NATIVE),
-                    ADD_VALUE (OUTBOUND_TRANSPORT_FAST),
-                    ADD_VALUE (OUTBOUND_MAC_FRAME_NATIVE_FAST),
+                  ADD_VALUE (OUTBOUND_IPPACKET_V4),
+                  ADD_VALUE (OUTBOUND_IPPACKET_V4_DISCARD),
+                  ADD_VALUE (OUTBOUND_IPPACKET_V6),
+                  ADD_VALUE (OUTBOUND_IPPACKET_V6_DISCARD),
+                  ADD_VALUE (OUTBOUND_TRANSPORT_V4),
+                  ADD_VALUE (OUTBOUND_TRANSPORT_V4_DISCARD),
+                  ADD_VALUE (OUTBOUND_TRANSPORT_V6),
+                  ADD_VALUE (OUTBOUND_TRANSPORT_V6_DISCARD),
+                  ADD_VALUE (OUTBOUND_ICMP_ERROR_V4),
+                  ADD_VALUE (OUTBOUND_ICMP_ERROR_V4_DISCARD),
+                  ADD_VALUE (OUTBOUND_ICMP_ERROR_V6),
+                  ADD_VALUE (OUTBOUND_ICMP_ERROR_V6_DISCARD),
+                  ADD_VALUE (OUTBOUND_MAC_FRAME_ETHERNET),
+                  ADD_VALUE (OUTBOUND_MAC_FRAME_NATIVE),
+                  ADD_VALUE (OUTBOUND_TRANSPORT_FAST),
+                  ADD_VALUE (OUTBOUND_MAC_FRAME_NATIVE_FAST),
 
-                    ADD_VALUE (IPFORWARD_V4),
-                    ADD_VALUE (IPFORWARD_V4_DISCARD),
-                    ADD_VALUE (IPFORWARD_V6),
-                    ADD_VALUE (IPFORWARD_V6_DISCARD),
+                  ADD_VALUE (IPFORWARD_V4),
+                  ADD_VALUE (IPFORWARD_V4_DISCARD),
+                  ADD_VALUE (IPFORWARD_V6),
+                  ADD_VALUE (IPFORWARD_V6_DISCARD),
 
-                    ADD_VALUE (STREAM_V4),
-                    ADD_VALUE (STREAM_V4_DISCARD),
-                    ADD_VALUE (STREAM_V6),
-                    ADD_VALUE (STREAM_V6_DISCARD),
-                    ADD_VALUE (STREAM_PACKET_V4),
-                    ADD_VALUE (STREAM_PACKET_V6),
+                  ADD_VALUE (STREAM_V4),
+                  ADD_VALUE (STREAM_V4_DISCARD),
+                  ADD_VALUE (STREAM_V6),
+                  ADD_VALUE (STREAM_V6_DISCARD),
+                  ADD_VALUE (STREAM_PACKET_V4),
+                  ADD_VALUE (STREAM_PACKET_V6),
 
-                    ADD_VALUE (DATAGRAM_DATA_V4),
-                    ADD_VALUE (DATAGRAM_DATA_V4_DISCARD),
-                    ADD_VALUE (DATAGRAM_DATA_V6),
-                    ADD_VALUE (DATAGRAM_DATA_V6_DISCARD),
+                  ADD_VALUE (DATAGRAM_DATA_V4),
+                  ADD_VALUE (DATAGRAM_DATA_V4_DISCARD),
+                  ADD_VALUE (DATAGRAM_DATA_V6),
+                  ADD_VALUE (DATAGRAM_DATA_V6_DISCARD),
 
-                    ADD_VALUE (ALE_AUTH_LISTEN_V4),
-                    ADD_VALUE (ALE_AUTH_LISTEN_V4_DISCARD),
-                    ADD_VALUE (ALE_AUTH_LISTEN_V6),
-                    ADD_VALUE (ALE_AUTH_LISTEN_V6_DISCARD),
-                    ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V4),
-                    ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V4_DISCARD),
-                    ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V6),
-                    ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V6_DISCARD),
-                    ADD_VALUE (ALE_AUTH_CONNECT_V4),
-                    ADD_VALUE (ALE_AUTH_CONNECT_V4_DISCARD),
-                    ADD_VALUE (ALE_AUTH_CONNECT_V6),
-                    ADD_VALUE (ALE_AUTH_CONNECT_V6_DISCARD),
-                    ADD_VALUE (ALE_FLOW_ESTABLISHED_V4),
-                    ADD_VALUE (ALE_FLOW_ESTABLISHED_V4_DISCARD),
-                    ADD_VALUE (ALE_FLOW_ESTABLISHED_V6),
-                    ADD_VALUE (ALE_FLOW_ESTABLISHED_V6_DISCARD),
-                    ADD_VALUE (ALE_ENDPOINT_CLOSURE_V4),
-                    ADD_VALUE (ALE_ENDPOINT_CLOSURE_V6),
-                    ADD_VALUE (ALE_CONNECT_REDIRECT_V4),
-                    ADD_VALUE (ALE_CONNECT_REDIRECT_V6),
-                    ADD_VALUE (ALE_BIND_REDIRECT_V4),
-                    ADD_VALUE (ALE_BIND_REDIRECT_V6),
-                    ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V4),
-                    ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V4_DISCARD),
-                    ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V6),
-                    ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V6_DISCARD),
-                    ADD_VALUE (ALE_RESOURCE_RELEASE_V4),
-                    ADD_VALUE (ALE_RESOURCE_RELEASE_V6),
+                  ADD_VALUE (ALE_AUTH_LISTEN_V4),
+                  ADD_VALUE (ALE_AUTH_LISTEN_V4_DISCARD),
+                  ADD_VALUE (ALE_AUTH_LISTEN_V6),
+                  ADD_VALUE (ALE_AUTH_LISTEN_V6_DISCARD),
+                  ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V4),
+                  ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V4_DISCARD),
+                  ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V6),
+                  ADD_VALUE (ALE_AUTH_RECV_ACCEPT_V6_DISCARD),
+                  ADD_VALUE (ALE_AUTH_CONNECT_V4),
+                  ADD_VALUE (ALE_AUTH_CONNECT_V4_DISCARD),
+                  ADD_VALUE (ALE_AUTH_CONNECT_V6),
+                  ADD_VALUE (ALE_AUTH_CONNECT_V6_DISCARD),
+                  ADD_VALUE (ALE_FLOW_ESTABLISHED_V4),
+                  ADD_VALUE (ALE_FLOW_ESTABLISHED_V4_DISCARD),
+                  ADD_VALUE (ALE_FLOW_ESTABLISHED_V6),
+                  ADD_VALUE (ALE_FLOW_ESTABLISHED_V6_DISCARD),
+                  ADD_VALUE (ALE_ENDPOINT_CLOSURE_V4),
+                  ADD_VALUE (ALE_ENDPOINT_CLOSURE_V6),
+                  ADD_VALUE (ALE_CONNECT_REDIRECT_V4),
+                  ADD_VALUE (ALE_CONNECT_REDIRECT_V6),
+                  ADD_VALUE (ALE_BIND_REDIRECT_V4),
+                  ADD_VALUE (ALE_BIND_REDIRECT_V6),
+                  ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V4),
+                  ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V4_DISCARD),
+                  ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V6),
+                  ADD_VALUE (ALE_RESOURCE_ASSIGNMENT_V6_DISCARD),
+                  ADD_VALUE (ALE_RESOURCE_RELEASE_V4),
+                  ADD_VALUE (ALE_RESOURCE_RELEASE_V6),
 
-                    ADD_VALUE (INGRESS_VSWITCH_ETHERNET),
-                    ADD_VALUE (INGRESS_VSWITCH_TRANSPORT_V4),
-                    ADD_VALUE (INGRESS_VSWITCH_TRANSPORT_V6),
+                  ADD_VALUE (INGRESS_VSWITCH_ETHERNET),
+                  ADD_VALUE (INGRESS_VSWITCH_TRANSPORT_V4),
+                  ADD_VALUE (INGRESS_VSWITCH_TRANSPORT_V6),
 
-                    ADD_VALUE (EGRESS_VSWITCH_ETHERNET),
-                    ADD_VALUE (EGRESS_VSWITCH_TRANSPORT_V4),
-                    ADD_VALUE (EGRESS_VSWITCH_TRANSPORT_V6),
+                  ADD_VALUE (EGRESS_VSWITCH_ETHERNET),
+                  ADD_VALUE (EGRESS_VSWITCH_TRANSPORT_V4),
+                  ADD_VALUE (EGRESS_VSWITCH_TRANSPORT_V6),
 
-                    ADD_VALUE (IPSEC_KM_DEMUX_V4),
-                    ADD_VALUE (IPSEC_KM_DEMUX_V6),
-                    ADD_VALUE (IPSEC_V4),
-                    ADD_VALUE (IPSEC_V6),
-                    ADD_VALUE (IKEEXT_V4),
-                    ADD_VALUE (IKEEXT_V6),
+                  ADD_VALUE (IPSEC_KM_DEMUX_V4),
+                  ADD_VALUE (IPSEC_KM_DEMUX_V6),
+                  ADD_VALUE (IPSEC_V4),
+                  ADD_VALUE (IPSEC_V6),
+                  ADD_VALUE (IKEEXT_V4),
+                  ADD_VALUE (IKEEXT_V6),
 
-                    ADD_VALUE (RPC_UM),
-                    ADD_VALUE (RPC_EPMAP),
-                    ADD_VALUE (RPC_EP_ADD),
-                    ADD_VALUE (RPC_PROXY_CONN),
-                    ADD_VALUE (RPC_PROXY_IF),
+                  ADD_VALUE (RPC_UM),
+                  ADD_VALUE (RPC_EPMAP),
+                  ADD_VALUE (RPC_EP_ADD),
+                  ADD_VALUE (RPC_PROXY_CONN),
+                  ADD_VALUE (RPC_PROXY_IF),
 
-                    ADD_VALUE (KM_AUTHORIZATION),
-                    ADD_VALUE (NAME_RESOLUTION_CACHE_V4),
-                    ADD_VALUE (NAME_RESOLUTION_CACHE_V6)
-                  };
+                  ADD_VALUE (KM_AUTHORIZATION),
+                  ADD_VALUE (NAME_RESOLUTION_CACHE_V4),
+                  ADD_VALUE (NAME_RESOLUTION_CACHE_V6)
+                };
 
 /**
  * Traverse the list of GUIDs in `fwpm_GUID` to find the name for the layer
@@ -3366,7 +3358,7 @@ static const struct GUID_search_list2 fwpm_GUIDs[] = {
  */
 static const char *get_callout_layer_name (const GUID *layer)
 {
-  const struct GUID_search_list2 *list = fwpm_GUIDs;
+  const GUID_search_list2 *list = fwpm_GUIDs;
   const GUID *guid = list->guid;
   int   i;
 
@@ -3657,7 +3649,7 @@ quit:
 #undef  ADD_VALUE
 #define ADD_VALUE(v)  { FWPM_APPC_NETWORK_CAPABILITY_##v , "FWPM_APPC_NETWORK_CAPABILITY_" #v }
 
-static const struct search_list network_capabilities[] = {
+static const search_list network_capabilities[] = {
                     ADD_VALUE (INTERNET_CLIENT),
                     ADD_VALUE (INTERNET_CLIENT_SERVER),
                     ADD_VALUE (INTERNET_PRIVATE_NETWORK)
@@ -3676,13 +3668,13 @@ static const char *get_network_capability_id (int id)
  *
  * \note a `filter == 0` is never valid.
  */
-static const struct filter_entry *lookup_or_add_filter (UINT64 filter)
+static const FILTER_ENTRY *lookup_or_add_filter (UINT64 filter)
 {
-  static struct filter_entry null_filter1 = { 0, "NULL" };
-  static struct filter_entry null_filter2 = { 0, "?" };
-  struct filter_entry *fe;
-  FWPM_FILTER0        *filter_item;
-  int                  i, max;
+  static FILTER_ENTRY null_filter1 = { 0, "NULL" };
+  static FILTER_ENTRY null_filter2 = { 0, "?" };
+  FILTER_ENTRY  *fe;
+  FWPM_FILTER0  *filter_item;
+  int            i, max;
 
   if (filter == 0UL)
      return (&null_filter1);
@@ -3754,7 +3746,7 @@ static __declspec(noinline) bool print_layer_item0 (const _FWPM_NET_EVENT_CAPABI
 
   if (filter_id)
   {
-    const struct filter_entry *fe = lookup_or_add_filter (filter_id);
+    const FILTER_ENTRY *fe = lookup_or_add_filter (filter_id);
 
     fw_buf_addf ("(%llu) %s, ", fe->value, fe->name);
   }
@@ -3774,7 +3766,7 @@ static bool print_filter_rule2 (const _FWPM_NET_EVENT_CLASSIFY_DROP2  *drop_even
 
   if (filter_id)
   {
-    const struct filter_entry *fe = lookup_or_add_filter (filter_id);
+    const FILTER_ENTRY *fe = lookup_or_add_filter (filter_id);
 
     if (exclude_list_get(fe->name, EXCL_PROGRAM))  /* short file-name */
        return (false);
@@ -3797,7 +3789,7 @@ static bool print_filter_rule0 (const _FWPM_NET_EVENT_CAPABILITY_DROP0  *drop_ev
 
   if (filter_id)
   {
-    const struct filter_entry *fe = lookup_or_add_filter (filter_id);
+    const FILTER_ENTRY *fe = lookup_or_add_filter (filter_id);
 
     if (exclude_list_get(fe->name, EXCL_PROGRAM))  /* short file-name */
        return (false);
@@ -3808,7 +3800,7 @@ static bool print_filter_rule0 (const _FWPM_NET_EVENT_CAPABILITY_DROP0  *drop_ev
   return (false);
 }
 
-static bool print_country_location (const struct in_addr *ia4, const struct in6_addr *ia6)
+static bool print_country_location (const IN_ADDR *ia4, const IN6_ADDR *ia6)
 {
   const char *country, *location;
   bool  have_location;
@@ -3842,7 +3834,7 @@ static bool print_country_location (const struct in_addr *ia4, const struct in6_
  * Try to get some ASN information from the address.
  * Using 'libloc'.
  */
-static void print_ASN_info (const struct in_addr *ia4, const struct in6_addr *ia6, int extra_indent, str_put_func func)
+static void print_ASN_info (const IN_ADDR *ia4, const IN6_ADDR *ia6, int extra_indent, str_put_func func)
 {
   char  intro [50];
   const char *remark;
@@ -3866,7 +3858,7 @@ static void print_ASN_info (const struct in_addr *ia4, const struct in6_addr *ia
 /**
  * Check if the global IPv4 / IPv6 address is a member of a SpamHaus `DROP` / `EDROP` list.
  */
-static bool print_DNSBL_info (const struct in_addr *ia4, const struct in6_addr *ia6)
+static bool print_DNSBL_info (const IN_ADDR *ia4, const IN6_ADDR *ia6)
 {
   const char *sbl_ref = NULL;
   int         i, max;
@@ -3900,7 +3892,7 @@ static bool print_DNSBL_info (const struct in_addr *ia4, const struct in6_addr *
 
 static void get_port (const _FWPM_NET_EVENT_HEADER3 *header, WORD port, char *port_str)
 {
-  const struct servent *se;
+  const SERVENT *se;
 
   if (header->ipProtocol == IPPROTO_TCP)
      se = ws_getservbyport (_byteswap_ushort(port), "tcp", false, false);
@@ -3943,11 +3935,11 @@ static char *get_ports (const _FWPM_NET_EVENT_HEADER3 *header, bool direction_in
  */
 static bool print_addresses_ipv4 (const _FWPM_NET_EVENT_HEADER3 *header, bool direction_in)
 {
-  struct in_addr ia4_loc, ia4_rem;
-  const char    *ports;
-  char           local_addr [INET_ADDRSTRLEN];
-  char           remote_addr [INET_ADDRSTRLEN];
-  char           ports_str [PORTS_SIZE];
+  IN_ADDR     ia4_loc, ia4_rem;
+  const char *ports;
+  char        local_addr [INET_ADDRSTRLEN];
+  char        remote_addr [INET_ADDRSTRLEN];
+  char        ports_str [PORTS_SIZE];
 
   if (header->ipVersion != FWP_IP_VERSION_V4)
      return (false);
@@ -4009,7 +4001,7 @@ static bool print_addresses_ipv4 (const _FWPM_NET_EVENT_HEADER3 *header, bool di
  */
 static bool print_addresses_ipv6 (const _FWPM_NET_EVENT_HEADER3 *header, bool direction_in)
 {
-  struct in6_addr ia6_loc, ia6_rem;
+  IN6_ADDR    ia6_loc, ia6_rem;
   const char *ports;
   char        local_addr [INET6_ADDRSTRLEN];
   char        remote_addr [INET6_ADDRSTRLEN];
@@ -4208,11 +4200,11 @@ static bool lookup_account_SID (const SID *sid, const char *sid_str, char *accou
  *
  * \retval `SID_entry` the found or newly allocated `SID_entry`.
  */
-static struct SID_entry *lookup_or_add_SID (SID *sid)
+static SID_entry *lookup_or_add_SID (SID *sid)
 {
-  struct SID_entry *se;
-  DWORD  len;
-  int    i, max;
+  SID_entry *se;
+  DWORD      len;
+  int        i, max;
 
   if (!SID_entries)
      return (NULL);
@@ -4244,7 +4236,7 @@ static struct SID_entry *lookup_or_add_SID (SID *sid)
  */
 static bool print_user_id (const _FWPM_NET_EVENT_HEADER3 *header)
 {
-  const struct SID_entry *se;
+  const SID_entry *se;
 
   if (!(header->flags & FWPM_NET_EVENT_FLAG_USER_ID_SET) || !header->userId)
      return (true);
@@ -4269,7 +4261,7 @@ static bool print_user_id (const _FWPM_NET_EVENT_HEADER3 *header)
 static bool print_package_id (const _FWPM_NET_EVENT_HEADER3 *header)
 {
   #define NULL_SID "S-1-0-0"
-  const struct SID_entry *se;
+  const SID_entry *se;
 
   if (!(header->flags & FWPM_NET_EVENT_FLAG_PACKAGE_ID_SET) || !header->packageSid)
      return (true);

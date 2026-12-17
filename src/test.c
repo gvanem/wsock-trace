@@ -54,10 +54,10 @@ _PRAGMA (clang diagnostic ignored "-Wattributes")
 
 typedef void (*test_func) (void);
 
-struct test_struct {
-       const char *name;
-       test_func   func;
-     };
+typedef struct test_struct {
+        const char *name;
+        test_func   func;
+      } test_struct;
 
 static int verbose = 0;
 static int last_result = 0;
@@ -153,55 +153,55 @@ static int name_match (const char *wildcard, const char *string);
 
 #define ADD_TEST(func)  { "test_" #func, test_ ##func }
 
-static const struct test_struct tests[] = {
-                    ADD_TEST (ptr_or_error32),
-                    ADD_TEST (ptr_or_error32b),
-                    ADD_TEST (ptr_or_error64),
-                    ADD_TEST (WSAStartup),
-                    ADD_TEST (gethostbyaddr),
-                    ADD_TEST (gethostbyname),
-                    ADD_TEST (IDNA_functions),
-                    ADD_TEST (getprotobyname),
-                    ADD_TEST (getprotobynumber),
-                    ADD_TEST (getservbyname),
-                    ADD_TEST (getservbyport),
-                    ADD_TEST (getnameinfo),
-                    ADD_TEST (getaddrinfo),
-                    ADD_TEST (gai_strerror),
-                    ADD_TEST (socket),
-                    ADD_TEST (socket_unix),
-                    ADD_TEST (ioctlsocket),
-                    ADD_TEST (setsockopt),
-                    ADD_TEST (connect),
-                    ADD_TEST (select_1),
-                    ADD_TEST (select_2),
-                    ADD_TEST (send),
-                    ADD_TEST (getsockopt),
-                    ADD_TEST (inet_ntop),
-                    ADD_TEST (inet_pton),
-                    ADD_TEST (InetPtonW),
-                    ADD_TEST (InetNtopW),
-                    ADD_TEST (WSAPoll),
-                    ADD_TEST (WSAFDIsSet),
-                    ADD_TEST (WSAAddressToStringA),
-                    ADD_TEST (WSAAddressToStringW),
-                    ADD_TEST (WSAAddressToStringWP),
-                    ADD_TEST (WSAStringToAddressA),
-                    ADD_TEST (WSAStringToAddressW),
-                    ADD_TEST (WSAEnumProtocols),
-                    ADD_TEST (WSAEnumNameSpaceProvidersA),
-                    ADD_TEST (WSAEnumNameSpaceProvidersW),
-                    ADD_TEST (WSAEnumNameSpaceProvidersExA),
-                    ADD_TEST (WSAEnumNameSpaceProvidersExW),
-                    ADD_TEST (WSAIoctl_1),
-                    ADD_TEST (WSAIoctl_2),
-                    ADD_TEST (WSAIoctl_3),
-                    ADD_TEST (WSACleanup)
-                  };
+static const test_struct tests[] = {
+             ADD_TEST (ptr_or_error32),
+             ADD_TEST (ptr_or_error32b),
+             ADD_TEST (ptr_or_error64),
+             ADD_TEST (WSAStartup),
+             ADD_TEST (gethostbyaddr),
+             ADD_TEST (gethostbyname),
+             ADD_TEST (IDNA_functions),
+             ADD_TEST (getprotobyname),
+             ADD_TEST (getprotobynumber),
+             ADD_TEST (getservbyname),
+             ADD_TEST (getservbyport),
+             ADD_TEST (getnameinfo),
+             ADD_TEST (getaddrinfo),
+             ADD_TEST (gai_strerror),
+             ADD_TEST (socket),
+             ADD_TEST (socket_unix),
+             ADD_TEST (ioctlsocket),
+             ADD_TEST (setsockopt),
+             ADD_TEST (connect),
+             ADD_TEST (select_1),
+             ADD_TEST (select_2),
+             ADD_TEST (send),
+             ADD_TEST (getsockopt),
+             ADD_TEST (inet_ntop),
+             ADD_TEST (inet_pton),
+             ADD_TEST (InetPtonW),
+             ADD_TEST (InetNtopW),
+             ADD_TEST (WSAPoll),
+             ADD_TEST (WSAFDIsSet),
+             ADD_TEST (WSAAddressToStringA),
+             ADD_TEST (WSAAddressToStringW),
+             ADD_TEST (WSAAddressToStringWP),
+             ADD_TEST (WSAStringToAddressA),
+             ADD_TEST (WSAStringToAddressW),
+             ADD_TEST (WSAEnumProtocols),
+             ADD_TEST (WSAEnumNameSpaceProvidersA),
+             ADD_TEST (WSAEnumNameSpaceProvidersW),
+             ADD_TEST (WSAEnumNameSpaceProvidersExA),
+             ADD_TEST (WSAEnumNameSpaceProvidersExW),
+             ADD_TEST (WSAIoctl_1),
+             ADD_TEST (WSAIoctl_2),
+             ADD_TEST (WSAIoctl_3),
+             ADD_TEST (WSACleanup)
+           };
 
 static int run_test (const char *wildcard)
 {
-  const struct test_struct *t = tests;
+  const test_struct *t = tests;
   int   rc = 0, i = DIM(tests) - 1;
   const char *t_name;
   const char *raw_name;
@@ -248,9 +248,9 @@ static void test_WSACleanup (void)
 
 static void test_gethostbyaddr (void)
 {
-  struct in_addr  ia4;
-  struct in6_addr ia6 = IN6ADDR_LOOPBACK_INIT;
-  const char     *ia;
+  IN_ADDR     ia4;
+  IN6_ADDR    ia6 = IN6ADDR_LOOPBACK_INIT;
+  const char *ia;
 
   ia4.s_addr = htonl (INADDR_LOOPBACK);
   ia = (const char*) &ia4;
@@ -298,8 +298,8 @@ static void test_getprotobynumber (void)
 
 static bool test_IDNA_func (const char *input, const char *expected_ACE)
 {
-  struct hostent *he = gethostbyname (input);
-  bool            rc = false;
+  HOSTENT *he = gethostbyname (input);
+  bool     rc = false;
 
   last_result = 0;
   TEST_CONDITION (!= 0, (int)he);
@@ -315,8 +315,8 @@ static bool test_IDNA_func (const char *input, const char *expected_ACE)
   /**
    * \todo do the above for `getaddrinfo()` too.
    */
-  struct addrinfo hints;
-  struct addrinfo *res = NULL;
+  ADDRINFO hints;
+  ADDRINFO *res = NULL;
 
   memset (&hints, 0, sizeof(hints));
   hints.ai_family   = AF_INET;
@@ -390,7 +390,7 @@ static void test_getservbyname (void)
 
 static void test_getservbyport (void)
 {
-  const struct servent *se;
+  const SERVENT *se;
   uint16_t port = htons (80);
 
   TEST_CONDITION (!= 0, (se = getservbyport(port, "tcp")));
@@ -415,11 +415,10 @@ static void test_getservbyport (void)
 
 static void test_getnameinfo (void)
 {
-  struct sockaddr_in  sa4;
-  struct sockaddr_in6 sa6;
-
-  const struct sockaddr *sa;
-  char  host[80], serv[80];
+  SOCKADDR_IN     sa4;
+  SOCKADDR_IN6    sa6;
+  const SOCKADDR *sa;
+  char  host [80], serv [80];
   int   flags;
 
   memset (&sa4, 0, sizeof(sa4));
@@ -428,7 +427,7 @@ static void test_getnameinfo (void)
   sa4.sin_family = AF_INET;
   sa4.sin_addr.s_addr = inet_addr ("10.0.0.10");
   sa4.sin_port = htons (80);
-  sa = (const struct sockaddr*) &sa4;
+  sa = (const SOCKADDR*) &sa4;
   flags = NI_NUMERICSERV | NI_NOFQDN;
 
   TEST_CONDITION (== 0, getnameinfo (sa, sizeof(sa4), host, sizeof(host), serv, sizeof(serv), 0));
@@ -451,7 +450,7 @@ static void test_getnameinfo (void)
   sa6.sin6_addr.s6_bytes[2] = 0xF4;
   sa6.sin6_addr.s6_bytes[3] = 0x08;
   sa6.sin6_port = htons (80);
-  sa = (const struct sockaddr*) &sa6;
+  sa = (const SOCKADDR*) &sa6;
   TEST_CONDITION (== 0, getnameinfo (sa, sizeof(sa6), host, sizeof(host), NULL, 0, flags));
 
   /* Should be Finland (Lappeenranta/Etela-Karjala)
@@ -462,8 +461,8 @@ static void test_getnameinfo (void)
 
 static void test_getaddrinfo (void)
 {
-  struct addrinfo hints;
-  struct addrinfo *res = NULL;
+  ADDRINFO  hints;
+  ADDRINFO *res = NULL;
 
   memset (&hints, 0, sizeof(hints));
   hints.ai_family   = AF_INET;
@@ -490,11 +489,11 @@ static void test_getaddrinfo (void)
 
 static void test_gai_strerror (void)
 {
-  struct addrinfo hints;
-  struct addrinfo *res = NULL;
-  char    err_buf1 [200];
-  wchar_t err_buf2 [200];
-  int     rc;
+  ADDRINFO  hints;
+  ADDRINFO *res = NULL;
+  char     err_buf1 [200];
+  wchar_t  err_buf2 [200];
+  int      rc;
 
   /* Use the same flags as in non-export.c
    */
@@ -597,8 +596,8 @@ static void test_ioctlsocket (void)
  */
 static void test_connect (void)
 {
-  struct sockaddr_in sa4;
-  const struct sockaddr *sa = (const struct sockaddr*) &sa4;
+  SOCKADDR_IN sa4;
+  const SOCKADDR *sa = (const SOCKADDR*) &sa4;
 
   memset (&sa4, 0, sizeof(sa4));
   sa4.sin_family = AF_INET;
@@ -612,8 +611,8 @@ static fd_set fd1, fd2;
 
 static void test_select_1 (void)
 {
-  struct timeval tv = { 1, 1 };
-  int    i;
+  TIMEVAL tv = { 1, 1 };
+  int     i;
 
   FD_ZERO (&fd1);
   FD_ZERO (&fd2);
@@ -639,9 +638,9 @@ static void test_select_2 (void)
 {
   int i;
   struct {
-         u_int  fd_count;
-         SOCKET fd_array [FD_SETSIZE];
-       } fd;
+     u_int  fd_count;
+     SOCKET fd_array [FD_SETSIZE];
+   } fd;
 
   FD_ZERO (&fd);
   for (i = 0; i < FD_SETSIZE; i++)
@@ -659,9 +658,9 @@ static void test_select_2 (void)
  */
 int test_select_3 (void)
 {
-  struct timeval tv = { 100, 1 };
-  fd_set fd;
-  SOCKET s;
+  TIMEVAL tv = { 100, 1 };
+  fd_set  fd;
+  SOCKET  s;
 
   test_WSAStartup();
 
@@ -690,7 +689,7 @@ static void test_send (void)
 static void test_WSAPoll (void)
 {
 #if USE_WSAPoll
-  struct pollfd poll[2];
+  WSAPOLLFD poll[2];
 
   poll[0].fd      = s1;
   poll[0].events  = POLLOUT | POLLIN;
@@ -715,8 +714,8 @@ static void test_WSAFDIsSet (void)
 
 static void test_WSAAddressToStringA (void)
 {
-  struct sockaddr_in  sa4;
-  struct sockaddr_in6 sa6;
+  SOCKADDR_IN  sa4;
+  SOCKADDR_IN6 sa6;
   char   data [256];
   DWORD  size;
 
@@ -769,9 +768,9 @@ static void test_WSAAddressToStringWP (void)
 #else
 static void test_WSAAddressToStringW_common (bool test_ip6, WSAPROTOCOL_INFOW *p_info)
 {
-  struct sockaddr_in sa4;
-  wchar_t            data [256];
-  DWORD              size;
+  SOCKADDR_IN sa4;
+  wchar_t     data [256];
+  DWORD       size;
 
   /* WSAAddressToStringW() and AF_INET:
    */
@@ -793,7 +792,7 @@ static void test_WSAAddressToStringW_common (bool test_ip6, WSAPROTOCOL_INFOW *p
    */
   if (test_ip6)
   {
-    struct sockaddr_in6 sa6;
+    SOCKADDR_IN6 sa6;
 
     memset (&sa6, '\0', sizeof(sa6));
     sa6.sin6_family = AF_INET6;
@@ -1003,8 +1002,8 @@ static void test_WSAIoctl_3 (void)
 
 static void test_inet_pton (void)
 {
-  struct in6_addr in6;
-  struct in_addr  in4;
+  IN6_ADDR in6;
+  IN_ADDR  in4;
 
   TEST_CONDITION (== 1, inet_pton (AF_INET, "127.0.0.1", &in4));
   TEST_CONDITION (== 0, inet_pton (AF_INET, "a.b.c.d", &in4));
@@ -1014,10 +1013,10 @@ static void test_inet_pton (void)
 
 static void test_inet_ntop (void)
 {
-  struct in_addr  in4;
-  struct in6_addr in6;
-  char   buf4 [INET_ADDRSTRLEN];
-  char   buf6 [INET6_ADDRSTRLEN];
+  IN_ADDR  in4;
+  IN6_ADDR in6;
+  char     buf4 [INET_ADDRSTRLEN];
+  char     buf6 [INET6_ADDRSTRLEN];
 
   in4.s_addr = inet_addr ("127.0.0.1");
   in6.s6_words[0] = htons (0x2A00);
@@ -1038,8 +1037,8 @@ static void test_inet_ntop (void)
 
 static void test_InetPtonW (void)
 {
-  struct in_addr  in4;
-  struct in6_addr in6;
+  IN_ADDR  in4;
+  IN6_ADDR in6;
 
   TEST_CONDITION (== 1, InetPtonW (AF_INET, L"127.0.0.1", &in4));
   TEST_CONDITION (!= 1, InetPtonW (AF_INET, L"a.b.c.d", &in4));
@@ -1049,9 +1048,9 @@ static void test_InetPtonW (void)
 
 static void test_InetNtopW (void)
 {
-  struct in_addr  in4;
-  struct in6_addr in6 = IN6ADDR_LOOPBACK_INIT;
-  wchar_t buf [INET6_ADDRSTRLEN];
+  IN_ADDR  in4;
+  IN6_ADDR in6 = IN6ADDR_LOOPBACK_INIT;
+  wchar_t  buf [INET6_ADDRSTRLEN];
 
   in4.s_addr = inet_addr ("127.0.0.1");
   TEST_CONDITION (== 0, InetNtopW (AF_INET, &in4, buf, 1));
@@ -1063,12 +1062,12 @@ static void test_InetNtopW (void)
 /**
  * Per-thread data given to `thread_worker()` in it's `arg` parameter.
  */
-struct thr_data {
-       char   t_name[20];
-       DWORD  t_id;
-       HANDLE t_hnd;
-       int    t_err;   /* per-thread error-code */
-     };
+typedef struct thread_data {
+        char   t_name[20];
+        DWORD  t_id;
+        HANDLE t_hnd;
+        int    t_err;   /* per-thread error-code */
+      } THREAD_DATA;
 
 /**
  * This sub-routine checks if tracing of `callee_level > 1` works.
@@ -1079,7 +1078,7 @@ struct thr_data {
  *    WSASetLastError (0=No error).
  * ```
  */
-void thread_sub_func (const struct thr_data *td)
+void thread_sub_func (const THREAD_DATA *td)
 {
   ENTER_CRIT();
 
@@ -1099,7 +1098,7 @@ void thread_sub_func (const struct thr_data *td)
 
 DWORD WINAPI thread_worker (void *arg)
 {
-  const struct thr_data *td = (const struct thr_data*) arg;
+  const THREAD_DATA *td = (const THREAD_DATA*) arg;
   int   i;
 
   for (i = 0; i < 5; i++)
@@ -1113,8 +1112,8 @@ DWORD WINAPI thread_worker (void *arg)
  */
 static int thread_test (int num_threads)
 {
-  struct thr_data *td = calloc (1, num_threads * sizeof(*td));
-  int    i;
+  THREAD_DATA *td = calloc (1, num_threads * sizeof(*td));
+  int          i;
 
   if (verbose >= 1)
      printf ("Starting num_threads: %d.\n", num_threads);
@@ -1160,7 +1159,7 @@ static int show_help (void)
 
 static int list_tests (void)
 {
-  const struct test_struct *t = tests;
+  const test_struct *t = tests;
   size_t pfx_len = strlen ("test_");
   int    i;
 

@@ -14,15 +14,15 @@
 #include "hosts.h"
 
 /**
- * \struct host_entry
+ * \typedef host_entry
  * The structure for host-entries we read from a file.
  */
-struct host_entry {
-       char        host_name [MAX_HOST_LEN];  /**< name of `/etc/hosts` entry */
-       int         addr_type;                 /**< type `AF_INET` or `AF_INET6` */
-       char        addr [IN6ADDRSZ];          /**< the address; 16 bytes to hold an IPv6 address */
-       const char *file;                      /**< which `g_cfg.hosts_file[]` is this entry from? */
-     };
+typedef struct host_entry {
+        char        host_name [MAX_HOST_LEN];  /**< name of `/etc/hosts` entry */
+        int         addr_type;                 /**< type `AF_INET` or `AF_INET6` */
+        char        addr [IN6ADDRSZ];          /**< the address; 16 bytes to hold an IPv6 address */
+        const char *file;                      /**< which `g_cfg.hosts_file[]` is this entry from? */
+      } HOST_ENTRY;
 
 static smartlist_t *hosts_list;
 static int          current_hosts_file;
@@ -34,16 +34,16 @@ static unsigned     num_af_inet6;
  */
 static void add_entry (const void *addr, const char *name, int af_type)
 {
-  struct host_entry *he;
-  int    asize = 0;
+  HOST_ENTRY *he;
+  int  asize = 0;
 
   switch (af_type)
   {
     case AF_INET:
-         asize = sizeof (struct in_addr);
+         asize = sizeof (IN_ADDR);
          break;
     case AF_INET6:
-         asize = sizeof (struct in6_addr);
+         asize = sizeof (IN6_ADDR);
          break;
     default:
          assert (0);
@@ -66,8 +66,8 @@ static void add_entry (const void *addr, const char *name, int af_type)
  */
 static int hosts_compare_name (const void **_a, const void **_b)
 {
-  const struct host_entry *a = *_a;
-  const struct host_entry *b = *_b;
+  const HOST_ENTRY *a = *_a;
+  const HOST_ENTRY *b = *_b;
 
   if (a->addr_type == b->addr_type)
      return stricmp (a->host_name, b->host_name);
@@ -82,8 +82,8 @@ static int hosts_compare_name (const void **_a, const void **_b)
  */
 static int hosts_bsearch_name (const void *key, const void **member)
 {
-  const struct host_entry *he = *member;
-  const char              *name = key;
+  const HOST_ENTRY *he = *member;
+  const char       *name = key;
   int   rc = stricmp (name, he->host_name);
 
   TRACE (3, "key: %-30s he->host_name: %-30s he->addr_type: %d, rc: %d\n",
@@ -102,11 +102,11 @@ static int hosts_bsearch_name (const void *key, const void **member)
  * The Windows `hosts` file support both `AF_INET` and `AF_INET6` addresses. <br>
  * That's the reason we use the internal `INET_addr_pton2()`.
  */
-static int hosts_CSV_add (struct CSV_context *ctx, const char *value)
+static int hosts_CSV_add (CSV_context *ctx, const char *value)
 {
-  static struct in_addr  ip4;
-  static struct in6_addr ip6;
-  static int    family = -1;
+  static IN_ADDR  ip4;
+  static IN6_ADDR ip6;
+  static int      family = -1;
 
   switch (ctx->field_num)
   {
@@ -154,7 +154,7 @@ static int hosts_CSV_add (struct CSV_context *ctx, const char *value)
 /**
  * Print the details of the `hosts_list` and some additional statistics.
  */
-static void hosts_file_dump (int max, int duplicates, const struct CSV_context *ctx)
+static void hosts_file_dump (int max, int duplicates, const CSV_context *ctx)
 {
   int i;
 
@@ -170,7 +170,7 @@ static void hosts_file_dump (int max, int duplicates, const struct CSV_context *
   C_puts ("Entries sorted on name:\n");
   for (i = 0; i < max; i++)
   {
-    const struct host_entry *he = smartlist_get (hosts_list, i);
+    const HOST_ENTRY *he = smartlist_get (hosts_list, i);
     char  buf [MAX_IP6_SZ+1];
     int   file_idx;
 
@@ -202,8 +202,8 @@ void hosts_file_exit (void)
  */
 void hosts_file_init (void)
 {
-  struct CSV_context ctx;
-  int    dups, max;
+  CSV_context ctx;
+  int dups, max;
 
   assert (hosts_list == NULL);
   hosts_list = smartlist_new();
@@ -233,12 +233,12 @@ void hosts_file_init (void)
 /*
  * Check if one of the addresses for `name` is from a hosts-file.
  */
-int hosts_file_check_hostent (const char *name, const struct hostent *host)
+int hosts_file_check_hostent (const char *name, const HOSTENT *host)
 {
-  const char              **addresses;
-  const struct host_entry  *he;
-  int                       i, asize;
-  int                       num = 0;
+  const char       **addresses;
+  const HOST_ENTRY  *he;
+  int                i, asize;
+  int                num = 0;
 
   addresses = (const char**) host->h_addr_list;
 
@@ -254,10 +254,10 @@ int hosts_file_check_hostent (const char *name, const struct hostent *host)
     switch (he->addr_type)
     {
       case AF_INET:
-           asize = sizeof(struct in_addr);
+           asize = sizeof(IN_ADDR);
            break;
       case AF_INET6:
-           asize = sizeof(struct in6_addr);
+           asize = sizeof(IN6_ADDR);
            break;
       default:
            return (num);
@@ -270,13 +270,13 @@ int hosts_file_check_hostent (const char *name, const struct hostent *host)
 }
 
 /**
- * As above, but for an `struct addrinfo *`.
+ * As above, but for an `ADDRINFOA *`.
  */
-int hosts_file_check_addrinfo (const char *name, const struct addrinfo *ai)
+int hosts_file_check_addrinfo (const char *name, const ADDRINFOA *ai)
 {
-  struct hostent             he;
-  const struct sockaddr_in  *sa4;
-  const struct sockaddr_in6 *sa6;
+  HOSTENT             he;
+  const SOCKADDR_IN  *sa4;
+  const SOCKADDR_IN6 *sa6;
   char *addr_list [2];
 
   if (!ai || !ai->ai_addr || !name)
@@ -289,14 +289,14 @@ int hosts_file_check_addrinfo (const char *name, const struct addrinfo *ai)
 
   if (ai->ai_family == AF_INET)
   {
-    sa4 = (const struct sockaddr_in*) ai->ai_addr;
+    sa4 = (const SOCKADDR_IN*) ai->ai_addr;
     addr_list[0] = (char*) &sa4->sin_addr;
     return hosts_file_check_hostent (name, &he);
   }
 
   if (ai->ai_family == AF_INET6)
   {
-    sa6 = (const struct sockaddr_in6*) ai->ai_addr;
+    sa6 = (const SOCKADDR_IN6*) ai->ai_addr;
     addr_list[0] = (char*) &sa6->sin6_addr;
     return hosts_file_check_hostent (name, &he);
   }
@@ -304,12 +304,12 @@ int hosts_file_check_addrinfo (const char *name, const struct addrinfo *ai)
 }
 
 /**
- * As above, but for an `struct addrinfoW *`.
+ * As above, but for an `ADDRINFOW *`.
  */
-int hosts_file_check_addrinfoW (const wchar_t *name, const struct addrinfoW *aiW)
+int hosts_file_check_addrinfoW (const wchar_t *name, const ADDRINFOW *aiW)
 {
-  struct addrinfo ai;
-  char   a_name [100] = "??";
+  ADDRINFOA ai;
+  char      a_name [100] = "??";
 
   if (WideCharToMultiByte(CP_ACP, 0, name, -1, a_name, (int)sizeof(a_name), NULL, NULL) == 0)
      return (0);

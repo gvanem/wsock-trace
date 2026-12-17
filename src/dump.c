@@ -855,7 +855,7 @@
 /**
  * The options and their names used in `setsockopt (s, SOL_SOCKET, opt, ...)` etc.
  */
-static const struct search_list sol_options[] = {
+static const search_list sol_options[] = {
                     ADD_VALUE (SO_DEBUG),
                     ADD_VALUE (SO_ACCEPTCONN),
                     ADD_VALUE (SO_REUSEADDR),
@@ -911,7 +911,7 @@ static const struct search_list sol_options[] = {
  * Some options are listed here:
  *   https://docs.microsoft.com/en-us/windows/win32/winsock/ipproto-tcp-socket-options#windows-support-for-ipproto_tcp-options
  */
-static const struct search_list tcp_options[] = {
+static const search_list tcp_options[] = {
                     ADD_VALUE (TCP_NODELAY),
                     ADD_VALUE (TCP_MAXSEG),
                     ADD_VALUE (TCP_EXPEDITED_1122),
@@ -942,7 +942,7 @@ static const struct search_list tcp_options[] = {
  *
  * Ref: https://docs.microsoft.com/en-us/windows/win32/winsock/ipproto-udp-socket-options
  */
-static const struct search_list udp_options[] = {
+static const search_list udp_options[] = {
                     ADD_VALUE (UDP_NOCHECKSUM),
                     ADD_VALUE (UDP_SEND_MSG_SIZE),
                     ADD_VALUE (UDP_RECV_MAX_COALESCED_SIZE),
@@ -953,7 +953,7 @@ static const struct search_list udp_options[] = {
  * The IPv4 options and their names used in:
  *   `setsockopt (s, IPPROTO_IP, opt, ...)` and `setsockopt (s, IPPROTO_ICMP, opt, ...)` etc.
  */
-static const struct search_list ip4_options[] = {
+static const search_list ip4_options[] = {
                     ADD_VALUE (IP_OPTIONS),
                     ADD_VALUE (IP_HDRINCL),
                     ADD_VALUE (IP_TOS),
@@ -997,7 +997,7 @@ static const struct search_list ip4_options[] = {
 /**
  * The IPv6 options and their names used in `setsockopt (s, IPPROTO_IPV6, opt, ...)` etc.
  */
-static const struct search_list ip6_options[] = {
+static const search_list ip6_options[] = {
                     ADD_VALUE (IPV6_HOPOPTS),
                     ADD_VALUE (IPV6_HDRINCL),
                     ADD_VALUE (IPV6_UNICAST_HOPS),
@@ -1033,16 +1033,16 @@ static const struct search_list ip6_options[] = {
 /**
  * For printing `opt == SO_OPENTYPE`
  */
-static const struct search_list opentypes[] = {
-                    { 0,      "N/A" },
-                    ADD_VALUE (SO_SYNCHRONOUS_ALERT),
-                    ADD_VALUE (SO_SYNCHRONOUS_NONALERT)
-                  };
+static const search_list opentypes[] = {
+                         { 0,      "N/A" },
+                         ADD_VALUE (SO_SYNCHRONOUS_ALERT),
+                         ADD_VALUE (SO_SYNCHRONOUS_NONALERT)
+                       };
 
 /**
  * The address-families and their names used in many WinSock functions.
  */
-static const struct search_list families[] = {
+static const search_list families[] = {
                     ADD_VALUE (AF_UNSPEC),
                     ADD_VALUE (AF_UNIX),
                     ADD_VALUE (AF_INET),
@@ -1084,7 +1084,7 @@ static const struct search_list families[] = {
 /**
  * The socket-levels and their names used in `getsockopt()` and `setsockopt()`.
  */
-static const struct search_list levels[] = {
+static const search_list levels[] = {
                     ADD_VALUE (SOL_SOCKET),
                     ADD_VALUE (SOL_IRLMP),
                     ADD_VALUE (SOL_SDP),
@@ -1101,7 +1101,7 @@ static const struct search_list levels[] = {
 /**
  * The socket-types and their names used in `socket()` etc.
  */
-static const struct search_list types[] = {
+static const search_list types[] = {
                     ADD_VALUE (SOCK_STREAM),
                     ADD_VALUE (SOCK_DGRAM),
                     ADD_VALUE (SOCK_RAW),
@@ -1112,7 +1112,7 @@ static const struct search_list types[] = {
 /**
  * The flags and their names used in `WSASocketA()`, `WSASocketW()` and `WSAGetOverlappedResult()`.
  */
-static const struct search_list wsasocket_flags[] = {
+static const search_list wsasocket_flags[] = {
                     ADD_VALUE (WSA_FLAG_OVERLAPPED),
                     ADD_VALUE (WSA_FLAG_MULTIPOINT_C_ROOT),
                     ADD_VALUE (WSA_FLAG_MULTIPOINT_C_LEAF),
@@ -1125,7 +1125,7 @@ static const struct search_list wsasocket_flags[] = {
 /**
  * The flags and their names used in `getaddrinfo()`.
  */
-static const struct search_list ai_flgs[] = {
+static const search_list ai_flgs[] = {
                     ADD_VALUE (AI_PASSIVE),
                     ADD_VALUE (AI_CANONNAME),
                     ADD_VALUE (AI_NUMERICHOST),
@@ -1144,7 +1144,7 @@ static const struct search_list ai_flgs[] = {
 /**
  * The flags and their names used in `getnameinfo()`.
  */
-static const struct search_list getnameinfo_flgs[] = {
+static const search_list getnameinfo_flgs[] = {
                     ADD_VALUE (NI_NOFQDN),
                     ADD_VALUE (NI_NUMERICHOST),
                     ADD_VALUE (NI_NAMEREQD),
@@ -1157,7 +1157,7 @@ static const struct search_list getnameinfo_flgs[] = {
 /**
  * The protocols and their names used in `socket()`, `WSASocketA()` etc.
  */
-static const struct search_list protocols[] = {
+static const search_list protocols[] = {
                     ADD_PROTO (IPPROTO_IP),      /* == 0 */
                     ADD_PROTO (IPPROTO_ICMP),
                     ADD_PROTO (IPPROTO_IGMP),
@@ -1202,7 +1202,7 @@ static const struct search_list protocols[] = {
 /**
  * The codes and names used to decode `WSAPROTOCOL_INFOA` and `WSAPROTOCOL_INFOW` in `WSASocketA()` etc.
  */
-static const struct search_list wsaprotocol_info_ProviderFlags[] = {
+static const search_list wsaprotocol_info_ProviderFlags[] = {
                     ADD_VALUE (PFL_MULTIPLE_PROTO_ENTRIES),
                     ADD_VALUE (PFL_RECOMMENDED_PROTO_ENTRY),
                     ADD_VALUE (PFL_HIDDEN),
@@ -1214,7 +1214,7 @@ static const struct search_list wsaprotocol_info_ProviderFlags[] = {
  * Used to decode `WSAPROTOCOL_INFOA::dwServiceFlags1` and `WSAPROTOCOL_INFOW::dwServiceFlags1`
  * in `WSASocketA()` etc.
  */
-static const struct search_list wsaprotocol_info_ServiceFlags1[] = {
+static const search_list wsaprotocol_info_ServiceFlags1[] = {
                     ADD_VALUE (XP1_CONNECTIONLESS),
                     ADD_VALUE (XP1_GUARANTEED_DELIVERY),
                     ADD_VALUE (XP1_GUARANTEED_ORDER),
@@ -1240,7 +1240,7 @@ static const struct search_list wsaprotocol_info_ServiceFlags1[] = {
 /**
  * The event values and names used for `WSAEventSelect()` etc.
  */
-static const struct search_list wsa_events_flgs[] = {
+static const search_list wsa_events_flgs[] = {
                     ADD_VALUE (FD_READ),
                     ADD_VALUE (FD_WRITE),
                     ADD_VALUE (FD_OOB),
@@ -1256,7 +1256,7 @@ static const struct search_list wsa_events_flgs[] = {
 /**
  * The command-codes used in `ioctlsocket()` for option-groups `f`, `s` or `t`.
  */
-static const struct search_list ioctl_commands[] = {
+static const search_list ioctl_commands[] = {
                     ADD_VALUE (FIONREAD),
                     ADD_VALUE (FIONBIO),
                     ADD_VALUE (FIOASYNC),
@@ -1275,7 +1275,7 @@ static const struct search_list ioctl_commands[] = {
  * The codes used in `WSAIoctl()`.
   * Some of these are also in option-group `t`.
  */
-static const struct search_list sio_codes[] = {
+static const search_list sio_codes[] = {
                     ADD_VALUE (SIO_ABSORB_RTRALERT),
                     ADD_VALUE (SIO_ACQUIRE_PORT_RESERVATION),
                     ADD_VALUE (SIO_ADDRESS_LIST_CHANGE),
@@ -1367,7 +1367,7 @@ static const struct search_list sio_codes[] = {
                     ADD_VALUE (SIO_UDP_NETRESET)
                  };
 
-static const struct search_list wsapollfd_flgs[] = {
+static const search_list wsapollfd_flgs[] = {
                     ADD_VALUE (POLLERR),
                     ADD_VALUE (POLLHUP),
                     ADD_VALUE (POLLNVAL),
@@ -1382,7 +1382,7 @@ static const struct search_list wsapollfd_flgs[] = {
 /**
  * For `dump_tcp_info_v0()`:
  */
-static const struct search_list tcp_states[] = {
+static const search_list tcp_states[] = {
            {  0, "CLOSED"      },
            {  1, "LISTEN"      },
            {  2, "SYN_SENT"    },
@@ -1399,7 +1399,7 @@ static const struct search_list tcp_states[] = {
 /**
  * For `dump_wsanamespace_info*()`:
  */
-static const struct search_list name_spaces[] = {
+static const search_list name_spaces[] = {
                   { NS_DNS,       "Domain Name System (NS_DNS)"               },
                   { NS_WINS,      "Windows Internet Naming Service (NS_WINS)" },
                   { NS_NETBT,     "NetBIOS (NS_NETBT)"                        },
@@ -1497,7 +1497,7 @@ const char *event_bits_decode (long flag)
 const char *get_sio_name (DWORD code)
 {
   static char buf [20];
-  const  struct search_list *sl = sio_codes;
+  const  search_list *sl = sio_codes;
   size_t i;
 
   for (i = 0; i < DIM(sio_codes); i++, sl++)
@@ -1559,7 +1559,7 @@ const char *sockopt_name (int level, int opt)
 
 static const char *dump_ip_add_membership (char *buf, size_t buf_sz, const char *opt_val)
 {
-  const struct ip_mreq *mreq = (const struct ip_mreq*) opt_val;
+  const IP_MREQ *mreq = (const IP_MREQ*) opt_val;
   char  addr [MAX_IP4_SZ];
   char  iface [MAX_IP4_SZ];
 
@@ -1585,7 +1585,7 @@ static const char *dump_ipv6_multicast_if (char *buf, size_t buf_sz, const char 
 
 static const char *dump_ipv6_add_membership (char *buf, size_t buf_sz, const char *opt_val)
 {
-  const struct ipv6_mreq *mreq6 = (const struct ipv6_mreq*) opt_val;
+  const IPV6_MREQ *mreq6 = (const IPV6_MREQ*) opt_val;
 
   snprintf (buf, buf_sz, "{%s%%%d}",
             INET_addr_ntop2(AF_INET6, &mreq6->ipv6mr_multiaddr.s6_addr),
@@ -1647,12 +1647,12 @@ static const char *dump_csaddr (char *buf, size_t buf_sz, const CSADDR_INFO *csa
  */
 static const char *dump_sol_socket (char *buf, size_t buf_sz, int opt, const char *opt_val, int opt_len)
 {
-  const struct timeval *tv;
+  const TIMEVAL *tv;
   DWORD val;
 
   if (opt_len == sizeof(*tv) && (opt == SO_RCVTIMEO || opt == SO_SNDTIMEO))
   {
-    tv = (const struct timeval*) opt_val;
+    tv = (const TIMEVAL*) opt_val;
     snprintf (buf, buf_sz, "{tv=%ld.%06lds}", tv->tv_sec, tv->tv_usec);
     return (buf);
   }
@@ -1694,15 +1694,15 @@ const char *sockopt_value (int level, int opt, const char *opt_val, int opt_len)
 
   if (level == IPPROTO_IP)
   {
-    if (opt == IP_ADD_MEMBERSHIP && opt_len == sizeof(struct ip_mreq))
+    if (opt == IP_ADD_MEMBERSHIP && opt_len == sizeof(IP_MREQ))
        return dump_ip_add_membership (buf, sizeof(buf), opt_val);
 
-    if (opt == IP_MULTICAST_IF && opt_len == sizeof(struct in_addr))
+    if (opt == IP_MULTICAST_IF && opt_len == sizeof(IN_ADDR))
        return dump_ip_multicast_if (buf, sizeof(buf), opt_val);
   }
   else if (level == IPPROTO_IPV6)
   {
-    if (opt == IPV6_ADD_MEMBERSHIP && opt_len == sizeof(struct ipv6_mreq))
+    if (opt == IPV6_ADD_MEMBERSHIP && opt_len == sizeof(IPV6_MREQ))
        return dump_ipv6_add_membership (buf, sizeof(buf), opt_val);
 
     if (opt == IPV6_MULTICAST_IF && opt_len == sizeof(ULONG))
@@ -1816,10 +1816,9 @@ const char *ioctlsocket_cmd_name (long cmd)
 /*
  * One dump-line is like:
  * "<prefix> 0000: 47 45 54 20 2F 20 48 54 54 50 2F 31 2E 31 0D 0A  GET / HTTP/1.1..\n"
- *
  */
 #define CHECK_MAX_DATA(ofs) \
-        (g_cfg.max_data > 0 && (ofs) >= (unsigned)g_cfg.max_data-1)
+        (g_cfg.max_data > 0 && (ofs) >= (unsigned)g_cfg.max_data - 1)
 
 static UINT dump_data_internal (const void *data_p, unsigned data_len, const char *prefix)
 {
@@ -1833,7 +1832,7 @@ static UINT dump_data_internal (const void *data_p, unsigned data_len, const cha
 
   for (ofs = 0; ofs < data_len; ofs += 16)
   {
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
 
     if (prefix)
     {
@@ -1876,7 +1875,7 @@ static UINT dump_data_internal (const void *data_p, unsigned data_len, const cha
 
   if (ofs + i < data_len - 1)
   {
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_printf ("<%d more bytes...>\n", data_len-1 - ofs - i);
   }
   C_puts ("~0");
@@ -1908,7 +1907,7 @@ void dump_wsabuf (const WSABUF *bufs, DWORD num_bufs)
      */
     if (IsBadReadPtr(bufs->buf, sizeof(bufs->buf) + bufs->len))
          C_printf ("~4%*s%s bad: 0x%p, len: %lu~0\n",
-                   g_cfg.trace_indent+2, "", prefix, bufs->buf, bufs->len);
+                   g_cfg.trace_indent + 2, "", prefix, bufs->buf, bufs->len);
     else total += dump_data_internal (bufs->buf, bufs->len, prefix);
     if (total >= (UINT)g_cfg.max_data)
        break;
@@ -1953,7 +1952,7 @@ void dump_wsamsg (const WSAMSG *msg, int rc)
   }
 
   C_printf ("~4%*sremote: %*s%s, dwFlags: 0x%04lX~0\n",
-            g_cfg.trace_indent+2, "", have_control, "",
+            g_cfg.trace_indent + 2, "", have_control, "",
             remote, msg->dwFlags);
 
   if (have_control)
@@ -1968,7 +1967,7 @@ void dump_wsamsg (const WSAMSG *msg, int rc)
  */
 void dump_tcp_info_v0 (const TCP_INFO_v0 *info, int err_code)
 {
-  C_printf ("%*s~4TCP_INFO: ", g_cfg.trace_indent+2, "");
+  C_printf ("%*s~4TCP_INFO: ", g_cfg.trace_indent + 2, "");
 
   if (err_code != NO_ERROR)
   {
@@ -1985,14 +1984,14 @@ void dump_tcp_info_v0 (const TCP_INFO_v0 *info, int err_code)
             dword_str(info->RttUs));
 
   C_printf ("%*sTSenabled: %d, BytesInFlight: %s, Cwnd: %s, DupAcksIn: %s,\n",
-            g_cfg.trace_indent+12, "",
+            g_cfg.trace_indent + 12, "",
             info->TimestampsEnabled,
             dword_str(info->BytesInFlight),
             dword_str(info->Cwnd),
             dword_str(info->DupAcksIn));
 
   C_printf ("%*sSndWnd: %s, RcvWnd: %s, RcvBuf: %s, BytesOut: %s, BytesIn: %s,\n",
-            g_cfg.trace_indent+12, "",
+            g_cfg.trace_indent + 12, "",
             dword_str(info->SndWnd),
             dword_str(info->RcvWnd),
             qword_str(info->RcvBuf),
@@ -2000,7 +1999,7 @@ void dump_tcp_info_v0 (const TCP_INFO_v0 *info, int err_code)
             qword_str(info->BytesIn));
 
   C_printf ("%*sBytesReordered: %s, BytesRetrans: %s, FastRetrans: %s, TimeoutEpisodes: %s, SynRetrans: %d.~0\n",
-            g_cfg.trace_indent+12, "",
+            g_cfg.trace_indent + 12, "",
             dword_str(info->BytesReordered),
             dword_str(info->BytesRetrans),
             dword_str(info->FastRetrans),
@@ -2094,7 +2093,7 @@ void print_long_flags (const char *start, size_t indent, int brk_ch)
   C_putc ('\n');
 }
 
-const char *get_addrinfo_hint (const struct addrinfo *hint, size_t indent)
+const char *get_addrinfo_hint (const ADDRINFOA *hint, size_t indent)
 {
   static char buf [300];
 
@@ -2112,7 +2111,7 @@ const char *get_addrinfo_hint (const struct addrinfo *hint, size_t indent)
   return (buf);
 }
 
-const char *get_addrinfo_hintW (const struct addrinfoW *hint, size_t indent)
+const char *get_addrinfo_hintW (const ADDRINFOW *hint, size_t indent)
 {
   static char buf [300];
 
@@ -2130,13 +2129,13 @@ const char *get_addrinfo_hintW (const struct addrinfoW *hint, size_t indent)
   return (buf);
 }
 
-void dump_addrinfo (const char *name, const struct addrinfo *ai)
+void dump_addrinfo (const char *name, const ADDRINFOA *ai)
 {
   for ( ; ai; ai = ai->ai_next)
   {
     const char *comment;
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_printf ("~4ai_flags: %s, ai_family: %s, ai_socktype: %s, ai_protocol: %s\n",
               ai_flags_decode(ai->ai_flags),
               socket_family(ai->ai_family),
@@ -2147,7 +2146,7 @@ void dump_addrinfo (const char *name, const struct addrinfo *ai)
          comment = " (in 'hosts' file)";
     else comment = "";
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_printf ("ai_canonname: %s, ai_addr: %s%s\n",
               ai->ai_canonname ? ai->ai_canonname : "<none>",
               INET_addr_sockaddr(ai->ai_addr), comment);
@@ -2155,13 +2154,13 @@ void dump_addrinfo (const char *name, const struct addrinfo *ai)
   C_puts ("~0");
 }
 
-void dump_addrinfoW (const wchar_t *name, const struct addrinfoW *ai)
+void dump_addrinfoW (const wchar_t *name, const ADDRINFOW *ai)
 {
   for ( ; ai; ai = ai->ai_next)
   {
     const char *comment;
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_printf ("~4ai_flags: %s, ai_family: %s, ai_socktype: %s, ai_protocol: %s\n",
               ai_flags_decode(ai->ai_flags),
               socket_family(ai->ai_family),
@@ -2172,7 +2171,7 @@ void dump_addrinfoW (const wchar_t *name, const struct addrinfoW *ai)
          comment = " (in 'hosts' file)";
     else comment = "";
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_printf ("ai_canonname: %ws, ai_addr: %s%s\n",
               ai->ai_canonname ? ai->ai_canonname : L"<none>",
               INET_addr_sockaddr(ai->ai_addr), comment);
@@ -2390,7 +2389,7 @@ static const char *proto_padding = "                   ";  /* Length of "WSAPROT
 
 static void dump_one_proto_info (const char *prefix, const char *buf)
 {
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("%s%s\n", prefix ? prefix : proto_padding, buf);
 }
 
@@ -2401,7 +2400,7 @@ static void dump_one_proto_infof (_Printf_format_string_ const char *fmt, ...)
   va_list args;
 
   va_start (args, fmt);
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_puts (proto_padding);
   C_vprintf (fmt, args);
   va_end (args);
@@ -2458,7 +2457,7 @@ void dump_wsaprotocol_info (char ascii_or_wide, const void *proto_info, const vo
 
   snprintf (buf2, sizeof(buf2), "dwServiceFlags1:    %s", flags_str);
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_puts (buf1);
   print_long_flags (buf2, g_cfg.trace_indent + strlen(buf1) + sizeof("dwServiceFlags1:   "), '|');
 
@@ -2509,19 +2508,19 @@ void dump_wsaprotocol_info (char ascii_or_wide, const void *proto_info, const vo
   C_puts ("~0");
 }
 
-#define DUMP_WSANAMESPACE_INFO(info, index, fmt) do {                                                      \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
+#define DUMP_WSANAMESPACE_INFO(info, index, format) do {                                                   \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
         C_printf ("~1Namespace Entry # %d:\n~4", index);                                                   \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
         C_printf ("Namespace:  %s\n", list_lookup_name(info->dwNameSpace, name_spaces, DIM(name_spaces))); \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
         C_printf ("ProviderId: %s\n", get_guid_string(&info->NSProviderId));                               \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
         C_printf ("Active:     %d\n", info->fActive);                                                      \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
         C_printf ("Version:    %lu\n", info->dwVersion);                                                   \
-        C_indent (g_cfg.trace_indent+2);                                                                   \
-        C_printf ("Identifier: %" fmt "~0\n", info->lpszIdentifier);                                       \
+        C_indent (g_cfg.trace_indent + 2);                                                                 \
+        C_printf ("Identifier: %" format "~0\n", info->lpszIdentifier);                                    \
       } while (0)
 
 void dump_wsanamespace_infoA (const WSANAMESPACE_INFOA *info, int index)
@@ -2537,14 +2536,14 @@ void dump_wsanamespace_infoW (const WSANAMESPACE_INFOW *info, int index)
 void dump_wsanamespace_infoExA (const WSANAMESPACE_INFOEXA *info, int index)
 {
   DUMP_WSANAMESPACE_INFO (info, index, "s");
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4Specifics:  0x%p~0\n", (const void*) &info->ProviderSpecific);
 }
 
 void dump_wsanamespace_infoExW (const WSANAMESPACE_INFOEXW *info, int index)
 {
   DUMP_WSANAMESPACE_INFO (info, index, "ws");
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4Specifics:  0x%p~0\n", (const void*) &info->ProviderSpecific);
 }
 
@@ -2552,30 +2551,27 @@ void dump_wsanamespace_infoExW (const WSANAMESPACE_INFOEXW *info, int index)
 
 static void dump_addr_list (char *buf, size_t buf_sz, int type, const char **addresses, int indent, int column)
 {
-  int num, len;
-  int total = 0;
-  int max_len = g_data.screen_width - column;
+  const char *start = buf;
+  const char *end   = start + buf_sz - 1;
+  int         num;
+  size_t      total = 0;
+  size_t      max_len = g_data.screen_width - column;
 
-  for (num = 0; addresses && addresses[num] && buf_sz > 0; num++)
+  for (num = 0; addresses && addresses[num] && end - buf > 0; num++)
   {
     const char *addr = INET_addr_ntop2 (type, addresses[num]);
 
-    if (total + (int)strlen(addr) + 2 >= max_len)
+    if (total + strlen(addr) + 2 >= max_len)
     {
-      len = snprintf (buf, buf_sz, "\n%*s", indent, "");
-      buf    += len;
-      buf_sz -= len;
-      total = len;
+      buf += snprintf (buf, end - buf, "\n%*s", indent, "");
       max_len = g_data.screen_width - indent;
     }
 
-    len = snprintf (buf, buf_sz, "%s, ", addr);
-    buf     += len;
-    buf_sz  -= len;
-    total += len;
-    if (buf_sz < 15)
+    buf += snprintf (buf, end - buf, "%s, ", addr);
+    total = buf - start;
+    if (end - buf < 15)
     {
-      strcpy (buf-2, "..  ");
+      strcpy (buf - 2, "..  ");
       break;
     }
   }
@@ -2631,10 +2627,10 @@ static bool        cc_equal  = false;
 static bool        loc_equal = false;
 static bool        pos_equal = false;
 
-static int C_printf_cc (const char            *country_code,
-                        const char            *location,
-                        const struct in_addr  *a4,
-                        const struct in6_addr *a6)
+static int C_printf_cc (const char     *country_code,
+                        const char     *location,
+                        const IN_ADDR  *a4,
+                        const IN6_ADDR *a6)
 {
   const char *remark = NULL;
 
@@ -2676,7 +2672,7 @@ static int C_printf_cc (const char            *country_code,
                      fabsf(pos->longitude), (pos->longitude >= 0.0) ? 'E' : 'W');
 
         if (g_cfg.GEOIP.show_map_url)
-           C_printf ("\n%*s        URL: %s", g_cfg.trace_indent+2, "", geoip_get_map_url(pos));
+           C_printf ("\n%*s        URL: %s", g_cfg.trace_indent + 2, "", geoip_get_map_url(pos));
       }
       if (pos)
            memcpy (&pos_last, pos, sizeof(pos_last));
@@ -2724,7 +2720,7 @@ static void check_and_dump_idna (const char *name)
   if (!g_cfg.IDNA.enable || !name || !strstr(name, "xn--"))
      return;
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_puts ("from ACE: ");
 
   str_ncpy (buf, name, sizeof(buf));
@@ -2743,26 +2739,26 @@ void dump_countries (int type, const char **addresses)
 
   WSAERROR_PUSH();
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4geo-IP: ");
   cc_info_reset();
 
   for (num = 0; addresses && addresses[num]; num++)
   {
-    const struct in_addr  *ia4 = NULL;
-    const struct in6_addr *ia6 = NULL;
-    const char            *cc  = NULL;
-    const char            *loc = NULL;
+    const IN_ADDR  *ia4 = NULL;
+    const IN6_ADDR *ia6 = NULL;
+    const char     *cc  = NULL;
+    const char     *loc = NULL;
 
     if (type == AF_INET)
     {
-      ia4 = (const struct in_addr*) addresses[num];
+      ia4 = (const IN_ADDR*) addresses[num];
       cc  = geoip_get_country_by_ipv4 (ia4);
       loc = geoip_get_location_by_ipv4 (ia4);
     }
     else if (type == AF_INET6)
     {
-      ia6 = (const struct in6_addr*) addresses[num];
+      ia6 = (const IN6_ADDR*) addresses[num];
       cc  = geoip_get_country_by_ipv6 (ia6);
       loc = geoip_get_location_by_ipv6 (ia6);
     }
@@ -2787,25 +2783,25 @@ void dump_countries (int type, const char **addresses)
  * Can only be 1 address in a 'sockaddr', but use the plural
  * 'countries' here anyway.
  */
-void dump_countries_sockaddr (const struct sockaddr *sa)
+void dump_countries_sockaddr (const SOCKADDR *sa)
 {
   const char                *addr [2];
-  const struct sockaddr_in  *sa4;
-  const struct sockaddr_in6 *sa6;
+  const SOCKADDR_IN  *sa4;
+  const SOCKADDR_IN6 *sa6;
 
   if (!sa || g_cfg.trace_level <= 0)
      return;
 
   if (sa->sa_family == AF_INET)
   {
-    sa4 = (const struct sockaddr_in*) sa;
+    sa4 = (const SOCKADDR_IN*) sa;
     addr [0] = (const char*) &sa4->sin_addr;
     addr [1] = NULL;
     dump_countries (AF_INET, addr);
   }
   else if (sa->sa_family == AF_INET6)
   {
-    sa6 = (const struct sockaddr_in6*) sa;
+    sa6 = (const SOCKADDR_IN6*) sa;
     addr [0] = (const char*) &sa6->sin6_addr;
     addr [1] = NULL;
     dump_countries (AF_INET6, addr);
@@ -2816,7 +2812,7 @@ void dump_countries_sockaddr (const struct sockaddr *sa)
  * There can be a mix of 'AF_INET/AF_INET6' types in a single 'addrinfo'
  * structure.
  */
-void dump_countries_addrinfo (const struct addrinfo *ai)
+void dump_countries_addrinfo (const ADDRINFOA *ai)
 {
   int num;
 
@@ -2825,29 +2821,29 @@ void dump_countries_addrinfo (const struct addrinfo *ai)
 
   WSAERROR_PUSH();
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4geo-IP: ");
   cc_info_reset();
 
   for (num = 0; ai; ai = ai->ai_next, num++)
   {
-    const struct sockaddr_in  *sa4 = NULL;
-    const struct sockaddr_in6 *sa6 = NULL;
-    const char                *cc  = NULL;
-    const char                *loc = NULL;
-    const struct in_addr      *ia4 = NULL;
-    const struct in6_addr     *ia6 = NULL;
+    const SOCKADDR_IN  *sa4 = NULL;
+    const SOCKADDR_IN6 *sa6 = NULL;
+    const char         *cc  = NULL;
+    const char         *loc = NULL;
+    const IN_ADDR      *ia4 = NULL;
+    const IN6_ADDR     *ia6 = NULL;
 
     if (ai->ai_family == AF_INET)
     {
-      sa4 = (const struct sockaddr_in*) ai->ai_addr;
+      sa4 = (const SOCKADDR_IN*) ai->ai_addr;
       ia4 = &sa4->sin_addr;
       cc  = geoip_get_country_by_ipv4 (ia4);
       loc = geoip_get_location_by_ipv4 (ia4);
     }
     else if (ai->ai_family == AF_INET6)
     {
-      sa6 = (const struct sockaddr_in6*) ai->ai_addr;
+      sa6 = (const SOCKADDR_IN6*) ai->ai_addr;
       ia6 = &sa6->sin6_addr;
       cc  = geoip_get_country_by_ipv6 (ia6);
       loc = geoip_get_location_by_ipv6 (ia6);
@@ -2878,14 +2874,14 @@ static bool        iana_equal = false;
 /*
  * Common dumper of IANA information for a single address.
  */
-static void dump_IANA_info (const struct in_addr *ia4, const struct in6_addr *ia6, bool a_single_addr, int num)
+static void dump_IANA_info (const IN_ADDR *ia4, const IN6_ADDR *ia6, bool a_single_addr, int num)
 {
-  struct IANA_record rec;
-  char   IANA_intro [100];
+  IANA_record rec;
+  char IANA_intro [100];
 
   if (a_single_addr)
-       snprintf (IANA_intro, sizeof(IANA_intro), "%*sIANA:   ", g_cfg.trace_indent+2, "");
-  else snprintf (IANA_intro, sizeof(IANA_intro), "%*sIANA(%d): ", g_cfg.trace_indent+2, "", num);
+       snprintf (IANA_intro, sizeof(IANA_intro), "%*sIANA:   ", g_cfg.trace_indent + 2, "");
+  else snprintf (IANA_intro, sizeof(IANA_intro), "%*sIANA(%d): ", g_cfg.trace_indent + 2, "", num);
 
   if (ia4)
   {
@@ -2907,19 +2903,21 @@ static void iana_info_reset (void)
 {
   iana_last  = NULL;
   iana_equal = false;
+  (void) iana_last;
+  (void) iana_equal;
 }
 
 /*
  * Common dumper of ASN information for a single address.
  */
-static void dump_ASN_info (const struct in_addr *ia4, const struct in6_addr *ia6, bool a_single_addr, int num)
+static void dump_ASN_info (const IN_ADDR *ia4, const IN6_ADDR *ia6, bool a_single_addr, int num)
 {
   char ASN_intro [100];
   int  rc;
 
   if (a_single_addr)
-       snprintf (ASN_intro, sizeof(ASN_intro), "%*sASN:    ", g_cfg.trace_indent+2, "");
-  else snprintf (ASN_intro, sizeof(ASN_intro), "%*sASN(%d):  ", g_cfg.trace_indent+2, "", num);
+       snprintf (ASN_intro, sizeof(ASN_intro), "%*sASN:    ", g_cfg.trace_indent + 2, "");
+  else snprintf (ASN_intro, sizeof(ASN_intro), "%*sASN(%d):  ", g_cfg.trace_indent + 2, "", num);
 
   rc = ASN_libloc_print (ASN_intro, ia4, ia6, NULL);
   if (rc > 0)
@@ -2942,8 +2940,8 @@ void dump_IANA_addresses (int family, const char **addresses)
 
   for (num = 0; addresses && addresses[num]; num++)
   {
-    const struct in_addr  *ia4 = (const struct in_addr*) addresses[num];
-    const struct in6_addr *ia6 = (const struct in6_addr*) addresses[num];
+    const IN_ADDR  *ia4 = (const IN_ADDR*) addresses[num];
+    const IN6_ADDR *ia6 = (const IN6_ADDR*) addresses[num];
 
     if (family == AF_INET)
        dump_IANA_info (ia4, NULL, a_single_addr, num);
@@ -2956,25 +2954,25 @@ void dump_IANA_addresses (int family, const char **addresses)
   iana_info_reset();
 }
 
-void dump_IANA_sockaddr (const struct sockaddr *sa)
+void dump_IANA_sockaddr (const SOCKADDR *sa)
 {
-  const char                *addr [2];
-  const struct sockaddr_in  *sa4;
-  const struct sockaddr_in6 *sa6;
+  const char         *addr [2];
+  const SOCKADDR_IN  *sa4;
+  const SOCKADDR_IN6 *sa6;
 
   if (!sa || g_cfg.trace_level <= 0)
      return;
 
   if (sa->sa_family == AF_INET)
   {
-    sa4 = (const struct sockaddr_in*) sa;
+    sa4 = (const SOCKADDR_IN*) sa;
     addr [0] = (const char*) &sa4->sin_addr;
     addr [1] = NULL;
     dump_IANA_addresses (AF_INET, addr);
   }
   else if (sa->sa_family == AF_INET6)
   {
-    sa6 = (const struct sockaddr_in6*) sa;
+    sa6 = (const SOCKADDR_IN6*) sa;
     addr [0] = (const char*) &sa6->sin6_addr;
     addr [1] = NULL;
     dump_IANA_addresses (AF_INET6, addr);
@@ -2984,7 +2982,7 @@ void dump_IANA_sockaddr (const struct sockaddr *sa)
 /*
  * Dump the IANA information for the given addresses.
  */
-void dump_IANA_addrinfo  (const struct addrinfo *ai)
+void dump_IANA_addrinfo  (const ADDRINFOA *ai)
 {
   int  num;
   bool a_single_addr;
@@ -2997,8 +2995,8 @@ void dump_IANA_addrinfo  (const struct addrinfo *ai)
 
   for (num = 0; ai; ai = ai->ai_next, num++)
   {
-    const struct sockaddr_in  *sa4 = (const struct sockaddr_in*) ai->ai_addr;
-    const struct sockaddr_in6 *sa6 = (const struct sockaddr_in6*) ai->ai_addr;
+    const SOCKADDR_IN  *sa4 = (const SOCKADDR_IN*) ai->ai_addr;
+    const SOCKADDR_IN6 *sa6 = (const SOCKADDR_IN6*) ai->ai_addr;
 
     if (ai->ai_family == AF_INET)
        dump_IANA_info (&sa4->sin_addr, NULL, a_single_addr, num);
@@ -3035,8 +3033,8 @@ void dump_ASN_addresses (int family, const char **addresses)
 
   for (num = 0; addresses && addresses[num]; num++)
   {
-    const struct in_addr  *ia4 = (const struct in_addr*) addresses[num];
-    const struct in6_addr *ia6 = (const struct in6_addr*) addresses[num];
+    const IN_ADDR  *ia4 = (const IN_ADDR*) addresses[num];
+    const IN6_ADDR *ia6 = (const IN6_ADDR*) addresses[num];
 
     if (family == AF_INET)
        dump_ASN_info (ia4, NULL, a_single_addr, num);
@@ -3048,32 +3046,32 @@ void dump_ASN_addresses (int family, const char **addresses)
   C_puts ("~0");
 }
 
-void dump_ASN_sockaddr (const struct sockaddr *sa)
+void dump_ASN_sockaddr (const SOCKADDR *sa)
 {
-  const char                *addr [2];
-  const struct sockaddr_in  *sa4;
-  const struct sockaddr_in6 *sa6;
+  const char         *addr [2];
+  const SOCKADDR_IN  *sa4;
+  const SOCKADDR_IN6 *sa6;
 
   if (!sa || g_cfg.trace_level <= 0)
      return;
 
   if (sa->sa_family == AF_INET)
   {
-    sa4 = (const struct sockaddr_in*) sa;
+    sa4 = (const SOCKADDR_IN*) sa;
     addr [0] = (const char*) &sa4->sin_addr;
     addr [1] = NULL;
     dump_ASN_addresses (AF_INET, addr);
   }
   else if (sa->sa_family == AF_INET6)
   {
-    sa6 = (const struct sockaddr_in6*) sa;
+    sa6 = (const SOCKADDR_IN6*) sa;
     addr [0] = (const char*) &sa6->sin6_addr;
     addr [1] = NULL;
     dump_ASN_addresses (AF_INET6, addr);
   }
 }
 
-void dump_ASN_addrinfo  (const struct addrinfo *ai)
+void dump_ASN_addrinfo (const ADDRINFOA *ai)
 {
   int  num;
   bool a_single_addr;
@@ -3086,14 +3084,13 @@ void dump_ASN_addrinfo  (const struct addrinfo *ai)
 
   for (num = 0; ai; ai = ai->ai_next, num++)
   {
-    const struct sockaddr_in  *sa4 = (const struct sockaddr_in*) ai->ai_addr;
-    const struct sockaddr_in6 *sa6 = (const struct sockaddr_in6*) ai->ai_addr;
+    const SOCKADDR_IN  *sa4 = (const SOCKADDR_IN*) ai->ai_addr;
+    const SOCKADDR_IN6 *sa6 = (const SOCKADDR_IN6*) ai->ai_addr;
 
     if (ai->ai_family == AF_INET)
        dump_ASN_info (&sa4->sin_addr, NULL, a_single_addr, num);
     else if (ai->ai_family == AF_INET6)
        dump_ASN_info (NULL, &sa6->sin6_addr, a_single_addr, num);
-
   }
   if (num == 0)
      C_puts ("None!?");
@@ -3102,7 +3099,7 @@ void dump_ASN_addrinfo  (const struct addrinfo *ai)
 
 void dump_nameinfo (const char *host, const char *serv, DWORD flags)
 {
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4name: %s, serv: %s~0\n",
             host ? host : "NULL", serv ? serv : "NULL");
   check_and_dump_idna (host);
@@ -3117,57 +3114,57 @@ void dump_nameinfow (const wchar_t *host, const wchar_t *serv, DWORD flags)
   if (g_cfg.IDNA.enable && host)
      WideCharToMultiByte (CP_ACP, 0, host, (int)wcslen(host), host_a, (int)sizeof(host_a), NULL, NULL);
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4name: %ws, serv: %ws~0\n",
             host ? host : L"NULL", serv ? serv : L"NULL");
   check_and_dump_idna (host ? host_a : NULL);
   ARGSUSED (flags);
 }
 
-void dump_hostent (const char *name, const struct hostent *host)
+void dump_hostent (const char *name, const HOSTENT *host)
 {
   const char *comment = "";
   char        buf [500];
-  int         column;
+  int         indent;
 
   if (hosts_file_check_hostent(name, host) > 0)
      comment = " (in a 'hosts' file)";
 
-  C_indent (g_cfg.trace_indent+2);
-  column = C_printf ("~4name: %s, addrtype: %s, ", host->h_name, socket_family(host->h_addrtype));
-  column += sizeof("addr_list: ") - 1;
+  C_indent (g_cfg.trace_indent + 2);
+  indent = C_printf ("~4name: %s, addrtype: %s, ", host->h_name, socket_family(host->h_addrtype));
+  indent += sizeof("addr_list: ") - 1;
 
-  dump_addr_list (buf, sizeof(buf), host->h_addrtype, (const char**)host->h_addr_list, g_cfg.trace_indent+2, column);
+  dump_addr_list (buf, sizeof(buf), host->h_addrtype, (const char**)host->h_addr_list, g_cfg.trace_indent + 2, indent);
   C_printf ("addr_list: %s%s\n", buf, comment);
 
   check_and_dump_idna (host->h_name);
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   dump_aliases (buf, sizeof(buf), host->h_aliases);
   C_printf ("aliases: %s~0\n", buf);
 }
 
-void dump_servent (const struct servent *serv)
+void dump_servent (const SERVENT *serv)
 {
   char buf [500];
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4name: %s, port: %d, proto: %s\n",
                 serv->s_name, swap16(serv->s_port), serv->s_proto);
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   dump_aliases (buf, sizeof(buf), serv->s_aliases);
   C_printf ("aliases: %s~0\n", buf);
 }
 
-void dump_protoent (const struct protoent *proto)
+void dump_protoent (const PROTOENT *proto)
 {
   char buf [500];
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4name: %s, proto: %d\n", proto->p_name, proto->p_proto);
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   dump_aliases (buf, sizeof(buf), proto->p_aliases);
   C_printf ("aliases: %s~0\n", buf);
 }
@@ -3177,7 +3174,7 @@ static void _dump_events (bool out, const WSANETWORKEVENTS *events)
   int  i;
   long ev;
 
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4%s", out ? "out: " : "in:  ");
   if (!events)
   {
@@ -3202,7 +3199,7 @@ static void _dump_events (bool out, const WSANETWORKEVENTS *events)
     {
       const char *ev_bit = list_lookup_name (ev & (1 << i), wsa_events_flgs, DIM(wsa_events_flgs));
 
-      C_indent (g_cfg.trace_indent+4);
+      C_indent (g_cfg.trace_indent + 4);
       C_printf ("iErrorCode [%s_BIT]: %08X\n", ev_bit, events->iErrorCode[i]);
     }
   }
@@ -3225,8 +3222,8 @@ void dump_DNSBL (int family, const char **addresses)
 
   for (num = 0; addresses && addresses[num]; num++)
   {
-    const struct in_addr  *ia4 = (const struct in_addr*) addresses[num];
-    const struct in6_addr *ia6 = (const struct in6_addr*) addresses[num];
+    const IN_ADDR  *ia4 = (const IN_ADDR*) addresses[num];
+    const IN6_ADDR *ia6 = (const IN6_ADDR*) addresses[num];
     const char            *sbl_ref = NULL;
 
     if (family == AF_INET)
@@ -3234,57 +3231,57 @@ void dump_DNSBL (int family, const char **addresses)
     else if (family == AF_INET6)
          DNSBL_check_ipv6 (ia6, &sbl_ref);
     if (sbl_ref)
-       C_printf ("%*s~4DNSBL:  SBL%s~0\n", g_cfg.trace_indent+2, "", sbl_ref);
+       C_printf ("%*s~4DNSBL:  SBL%s~0\n", g_cfg.trace_indent + 2, "", sbl_ref);
   }
 }
 
-void dump_DNSBL_sockaddr (const struct sockaddr *sa)
+void dump_DNSBL_sockaddr (const SOCKADDR *sa)
 {
-  const char                *addr [2];
-  const struct sockaddr_in  *sa4;
-  const struct sockaddr_in6 *sa6;
+  const char         *addr [2];
+  const SOCKADDR_IN  *sa4;
+  const SOCKADDR_IN6 *sa6;
 
   if (!sa)
      return;
 
   if (sa->sa_family == AF_INET)
   {
-    sa4 = (const struct sockaddr_in*) sa;
+    sa4 = (const SOCKADDR_IN*) sa;
     addr [0] = (const char*) &sa4->sin_addr;
     addr [1] = NULL;
     dump_DNSBL (AF_INET, addr);
   }
   else if (sa->sa_family == AF_INET6)
   {
-    sa6 = (const struct sockaddr_in6*) sa;
+    sa6 = (const SOCKADDR_IN6*) sa;
     addr [0] = (const char*) &sa6->sin6_addr;
     addr [1] = NULL;
     dump_DNSBL (AF_INET6, addr);
   }
 }
 
-void dump_DNSBL_addrinfo (const struct addrinfo *ai)
+void dump_DNSBL_addrinfo (const ADDRINFOA *ai)
 {
   int num;
 
   for (num = 0; ai; ai = ai->ai_next, num++)
   {
-    const struct sockaddr_in  *sa4;
-    const struct sockaddr_in6 *sa6;
-    const char                *sbl_ref = NULL;
+    const SOCKADDR_IN  *sa4;
+    const SOCKADDR_IN6 *sa6;
+    const char         *sbl_ref = NULL;
 
     if (ai->ai_family == AF_INET)
     {
-      sa4 = (const struct sockaddr_in*) ai->ai_addr;
+      sa4 = (const SOCKADDR_IN*) ai->ai_addr;
       DNSBL_check_ipv4 (&sa4->sin_addr, &sbl_ref);
     }
     else if (ai->ai_family == AF_INET6)
     {
-      sa6 = (const struct sockaddr_in6*) ai->ai_addr;
+      sa6 = (const SOCKADDR_IN6*) ai->ai_addr;
       DNSBL_check_ipv6 (&sa6->sin6_addr, &sbl_ref);
     }
     if (sbl_ref)
-       C_printf ("%*s~4DNSBL:  SBL%s~0\n", g_cfg.trace_indent+2, "", sbl_ref);
+       C_printf ("%*s~4DNSBL:  SBL%s~0\n", g_cfg.trace_indent + 2, "", sbl_ref);
   }
 }
 
@@ -3342,18 +3339,18 @@ void dump_DNSBL_addrinfo (const struct addrinfo *ai)
 #define WSAID_MULTIPLE_RIO  { 0x8509E081, 0x96DD, 0x4005, { 0xB1,0x65,0x9E,0x2E,0xE8,0xC7,0x9E,0x3F }}
 #endif
 
-static const struct GUID_search_list extension_guids[] = {
-                    ADD_VALUE (WSAID_ACCEPTEX),
-                    ADD_VALUE (WSAID_CONNECTEX),
-                    ADD_VALUE (WSAID_DISCONNECTEX),
-                    ADD_VALUE (WSAID_GETACCEPTEXSOCKADDRS),
-                    ADD_VALUE (WSAID_TRANSMITFILE),
-                    ADD_VALUE (WSAID_TRANSMITPACKETS),
-                    ADD_VALUE (WSAID_WSARECVMSG),
-                    ADD_VALUE (WSAID_WSASENDMSG),
-                    ADD_VALUE (WSAID_WSAPOLL),
-                    ADD_VALUE (WSAID_MULTIPLE_RIO)
-                  };
+static const GUID_search_list extension_guids[] = {
+                  ADD_VALUE (WSAID_ACCEPTEX),
+                  ADD_VALUE (WSAID_CONNECTEX),
+                  ADD_VALUE (WSAID_DISCONNECTEX),
+                  ADD_VALUE (WSAID_GETACCEPTEXSOCKADDRS),
+                  ADD_VALUE (WSAID_TRANSMITFILE),
+                  ADD_VALUE (WSAID_TRANSMITPACKETS),
+                  ADD_VALUE (WSAID_WSARECVMSG),
+                  ADD_VALUE (WSAID_WSASENDMSG),
+                  ADD_VALUE (WSAID_WSAPOLL),
+                  ADD_VALUE (WSAID_MULTIPLE_RIO)
+                };
 
 void dump_extension_funcs (const GUID *in_guid, const void *out_buf)
 {
@@ -3369,26 +3366,26 @@ void dump_extension_funcs (const GUID *in_guid, const void *out_buf)
       break;
     }
   }
-  C_indent (g_cfg.trace_indent+2);
+  C_indent (g_cfg.trace_indent + 2);
   C_printf ("~4GUID %s -> %s (0x%p)~0\n", get_guid_string(in_guid), name, out_buf);
 }
 
-static const struct search_list test_list_1[] = {
-                              { 0, "foo"    },
-                              { 1, "bar"    },
-                              { 2, "bar2"   },
-                              { 3, "bar3"   },
-                              { 0, "foobar" }
-                            };
+static const search_list test_list_1[] = {
+                       { 0, "foo"    },
+                       { 1, "bar"    },
+                       { 2, "bar2"   },
+                       { 3, "bar3"   },
+                       { 0, "foobar" }
+                     };
 
-static const struct search_list test_list_2[] = {
-                              { 0,        "foo" },
-                              { 1,        "bar" },
-                              { UINT_MAX, "00"  },
-                              { UINT_MAX, "01"  }
-                            };
+static const search_list test_list_2[] = {
+                       { 0,        "foo" },
+                       { 1,        "bar" },
+                       { UINT_MAX, "00"  },
+                       { UINT_MAX, "01"  }
+                     };
 
-static void report_check_err (const struct search_list *tab, const char *name, int rc, int idx1, int idx2)
+static void report_check_err (const search_list *tab, const char *name, int rc, int idx1, int idx2)
 {
   switch (rc)
   {
@@ -3411,7 +3408,7 @@ static void report_check_err (const struct search_list *tab, const char *name, i
 
 void check_all_search_lists (void)
 {
-  const struct search_list *list;
+  const search_list *list;
   int   rc, idx1, idx2;
 
 #define CHECK(tab) rc = list_lookup_check (list = tab, DIM(tab), &idx1, &idx2); \

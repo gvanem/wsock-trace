@@ -48,18 +48,52 @@
 #define LOCATION_DEFAULT_URL  "https://location.ipfire.org/databases/1/location.db.xz"
 #define SZ_OK                 0
 
-struct libloc_data {
-       struct loc_ctx      *ctx;
-       struct loc_database *db;
-       FILE                *file;
-       size_t               num_AS;
-     };
+/*
+ * These structures are private and hidden inside the
+ * `$(LIBLOC_ROOT)/src/` .c-files.
+ */
+#define LOC_AS       struct loc_as
+#define LOC_CONTEXT  struct loc_ctx
+#define LOC_DATABASE struct loc_database
+#define LOC_NETWORK  struct loc_network
 
-struct libloc_data libloc;
+/**
+ * For handling *Autonomous System Number* (ASN) and IPv4 net blocks.\n
+ * IPv6 net-blocks is not supported yet.
+ */
+typedef struct ASN_addr4 {
+        IN_ADDR low;            /**< The lowest address for this node */
+        IN_ADDR high;           /**< The highest address for this noder */
+      } ASN_addr4;
+
+typedef struct ASN_addr6 {
+        IN6_ADDR low;           /**< The lowest address for this node */
+        IN6_ADDR high;          /**< The highest address for this node */
+      } ASN_addr6;
+
+typedef struct ASN_record {
+        int    family;          /**< The address-family of this node. Only `AF_INET` supported at the moment */
+        int    prefix;          /**< The network prefix for this block */
+        u_long as_number;       /**< The AS-number of this node (0 means unknown) */
+        char   as_name[100];    /**< The AS-name of this node */
+        union {
+          ASN_addr4 ipv4;       /**< The IPv4 address of this node */
+          ASN_addr6 ipv6;       /**< The IPv6 address of this node */
+        };
+      } ASN_record;
+
+typedef struct libloc_data {
+        LOC_CONTEXT  *ctx;
+        LOC_DATABASE *db;
+        FILE         *file;
+        size_t        num_AS;
+      } libloc_data;
+
+static libloc_data libloc;
 
 static void ASN_bin_close (void);
 
-static int _IN6_IS_ADDR_TEREDO (const struct in6_addr *ip6)
+static int _IN6_IS_ADDR_TEREDO (const IN6_ADDR *ip6)
 {
   if (!ip6)
      return (0);
@@ -72,13 +106,13 @@ static int _IN6_IS_ADDR_TEREDO (const struct in6_addr *ip6)
 static u_long g_num_asn, g_num_as_names, g_num_compares;
 
 /**
- * A smartlist of `struct ASN_record`.
+ * A smartlist of `ASN_record`.
  */
 static smartlist_t *ASN_entries;
 
 static size_t ASN_load_bin_file (const char *file);
 static size_t ASN_load_CSV_file (const char *file);
-static int    ASN_CSV_add (struct CSV_context *ctx, const char *value);
+static int    ASN_CSV_add (CSV_context *ctx, const char *value);
 
 /**
  * The main init function for this module.
@@ -121,7 +155,7 @@ void ASN_init (void)
  */
 static size_t ASN_load_CSV_file (const char *file)
 {
-  struct CSV_context ctx;
+  CSV_context ctx;
 
   assert (ASN_entries == NULL);
   ASN_entries = smartlist_new();
@@ -144,10 +178,10 @@ static size_t ASN_load_CSV_file (const char *file)
 /**
  * Currently handles only IPv4 addresses.
  */
-static int ASN_CSV_add (struct CSV_context *ctx, const char *value)
+static int ASN_CSV_add (CSV_context *ctx, const char *value)
 {
-  static struct ASN_record rec = { 0 };
-  struct ASN_record *copy;
+  static ASN_record rec = { 0 };
+  ASN_record       *copy;
 
   switch (ctx->field_num)
   {
@@ -184,8 +218,8 @@ static int ASN_CSV_add (struct CSV_context *ctx, const char *value)
  */
 static int ASN_compare_on_ip4 (const void *key, const void **member)
 {
-  const struct ASN_record *rec = *member;
-  struct in_addr ipv4;
+  const ASN_record *rec = *member;
+  IN_ADDR ipv4;
 
   g_num_compares++;
   ipv4.s_addr = *(const u_long*) key;
@@ -422,13 +456,13 @@ static void ASN_print_libloc_version (void)
 /**
  * A custom libloc logger function used to log to `g_cfg.trace_stream`.
  */
-static void ASN_libloc_logger (struct loc_ctx *ctx,
-                               int             priority,
-                               const char     *file,
-                               int             line,
-                               const char     *function,
-                               const char     *format,
-                               va_list         args)
+static void ASN_libloc_logger (LOC_CONTEXT *ctx,
+                               int          priority,
+                               const char  *file,
+                               int          line,
+                               const char  *function,
+                               const char  *format,
+                               va_list      args)
 {
   if (g_cfg.trace_stream)
   {
@@ -447,13 +481,13 @@ static void ASN_libloc_logger (struct loc_ctx *ctx,
  * A custom libloc logger to log to system Debugger
  * via `OutputDebugStringA()`.
  */
-static void ASN_libloc_logger_ods (struct loc_ctx *ctx,
-                                   int             priority,
-                                   const char     *file,
-                                   int             line,
-                                   const char     *function,
-                                   const char     *format,
-                                   va_list         args)
+static void ASN_libloc_logger_ods (LOC_CONTEXT *ctx,
+                                   int          priority,
+                                   const char  *file,
+                                   int          line,
+                                   const char  *function,
+                                   const char  *format,
+                                   va_list      args)
 {
   char buf [1000];
   int  len;
@@ -586,22 +620,22 @@ static size_t ASN_load_bin_file (const char *file)
 /**
  * Internal function called from `ASN_libloc_print()`.
  */
-static int libloc_handle_net (struct loc_network    *net,
-                              const struct in_addr  *ip4,
-                              const struct in6_addr *ip6,
+static int libloc_handle_net (LOC_NETWORK    *net,
+                              const IN_ADDR  *ip4,
+                              const IN6_ADDR *ip6,
                               str_put_func           func)
 {
-  struct loc_as       *as = NULL;
-  char                _net_name [INET6_ADDRSTRLEN + 10];
-  unsigned int        _prefix = loc_network_prefix (net);
-  const char          *net_name;
-  const char          *remark;
-  const char          *AS_name;
-  char                 attributes [100] = "";
-  char                 print_buf [1000];
-  int                  rc = 0;
-  uint32_t             AS_num;
-  bool                 is_anycast, is_anon_proxy, is_sat_provider, is_hostile;
+  LOC_AS       *as = NULL;
+  char         _net_name [INET6_ADDRSTRLEN + 10];
+  unsigned int _prefix = loc_network_prefix (net);
+  const char   *net_name;
+  const char   *remark;
+  const char   *AS_name;
+  char          attributes [100] = "";
+  char          print_buf [1000];
+  int           rc = 0;
+  uint32_t      AS_num;
+  bool          is_anycast, is_anon_proxy, is_sat_provider, is_hostile;
 
 #if 0
   /** \todo: hopefully, some day this could be possible in 'libloc'
@@ -670,6 +704,7 @@ static int libloc_handle_net (struct loc_network    *net,
 
   snprintf (print_buf, sizeof(print_buf), "%u, name: %.*s, net: %s%s",
             AS_num, ASN_MAX_NAME-30, AS_name, net_name, attributes);
+
   (*func) (print_buf);
 
   if (as)
@@ -701,15 +736,15 @@ static int libloc_handle_net (struct loc_network    *net,
  *  Create a cache for this since calling `loc_database_lookup()` can
  *  sometimes be slow.
  */
-static int __ASN_libloc_print (const char            *intro,
-                               const struct in_addr  *ip4,
-                               const struct in6_addr *ip6,
-                               str_put_func           func)
+static int __ASN_libloc_print (const char     *intro,
+                               const IN_ADDR  *ip4,
+                               const IN6_ADDR *ip6,
+                               str_put_func    func)
 {
-  struct loc_network *net = NULL;
-  struct in6_addr     addr;
-  const  char        *addr_str = "?";
-  int                 rc, save, ip6_teredo;
+  LOC_NETWORK *net = NULL;
+  IN6_ADDR     addr;
+  const char  *addr_str = "?";
+  int          rc, save, ip6_teredo;
 
   if (!libloc.db)
   {
@@ -728,7 +763,7 @@ static int __ASN_libloc_print (const char            *intro,
       !INET_util_addr_is_global(ip4, ip6))
   {
     (*func) (intro);
-    (*func) ("<not global>\n");
+    (*func) ("<not global>");
     return (0);
   }
 
@@ -766,7 +801,7 @@ static int __ASN_libloc_print (const char            *intro,
    */
   if (ASN_entries)
   {
-    const struct ASN_record *asn;
+    const ASN_record *asn;
 
     g_num_compares = 0;
     asn = smartlist_bsearch (ASN_entries, &rec, ASN_compare_on_net);
@@ -813,7 +848,7 @@ static int __ASN_libloc_print (const char            *intro,
   return (rc);
 }
 
-int ASN_libloc_print (const char *intro, const struct in_addr *ip4, const struct in6_addr *ip6, str_put_func print_func)
+int ASN_libloc_print (const char *intro, const IN_ADDR *ip4, const IN6_ADDR *ip6, str_put_func print_func)
 {
   if (!print_func)
      print_func = C_puts;
@@ -829,9 +864,9 @@ int ASN_libloc_print (const char *intro, const struct in_addr *ip4, const struct
  *  Handle an IPv6 address too. <br>
  *  Dump the delegated RIR information for this record.
  */
-void ASN_print (const char *intro, const struct IANA_record *iana, const struct in_addr *ip4, const struct in6_addr *ip6)
+void ASN_print (const char *intro, const IANA_record *iana, const IN_ADDR *ip4, const IN6_ADDR *ip6)
 {
-  const struct ASN_record *rec;
+  const ASN_record *rec;
 
   if (ip6 || !ASN_entries)
      return;
@@ -854,25 +889,26 @@ void ASN_print (const char *intro, const struct IANA_record *iana, const struct 
                  iana->status);
 }
 
-static bool ASN_match_number (const struct ASN_record *rec, const char *spec)
+static bool ASN_match_number (const ASN_record *rec, const char *spec)
 {
-  char AS_num_str [20];
+  char num_str [20];
 
   if (rec->as_number == 0 && !strcmp(spec, "0")) /* match all or the unknowns */
      return (true);
 
-  _ultoa (rec->as_number, AS_num_str, 10);
-  return (fnmatch(spec, AS_num_str, FNM_NOESCAPE) == 0);
+  _ultoa (rec->as_number, num_str, 10);
+  return (fnmatch(spec, num_str, FNM_NOESCAPE) == 0);
 }
 
-static bool ASN_match_name (const struct ASN_record *rec, const char *spec)
+static bool ASN_match_name (const ASN_record *rec, const char *spec)
 {
-  char *p, *end, AS_name_spec [200];
+  char *p, *end;
+  char  name_spec [200];
 
   if (!rec->as_name[0] && *spec == '*')  /* match all or the unknowns */
      return (true);
 
-  str_ncpy (AS_name_spec, spec, sizeof(AS_name_spec)-1);
+  str_ncpy (name_spec, spec, sizeof(name_spec)-1);
 
   /* To turn this 'spec':
    *   ws_tool.exe asn -D "Adobe Systems* Ireland"
@@ -880,15 +916,15 @@ static bool ASN_match_name (const struct ASN_record *rec, const char *spec)
    * into this 'spec':
    *   ws_tool.exe asn -D "Adobe Systems* Ireland*"
    */
-  p = strrchr (AS_name_spec, '*');
-  end = strrchr (AS_name_spec, '\0');
+  p = strrchr (name_spec, '*');
+  end = strrchr (name_spec, '\0');
   if (p && p < end - 1)
      strcpy (end, "*");
 
-  return (fnmatch(AS_name_spec, rec->as_name, FNM_NOESCAPE | FNM_CASEFOLD) == 0);
+  return (fnmatch(name_spec, rec->as_name, FNM_NOESCAPE | FNM_CASEFOLD) == 0);
 }
 
-static bool ASN_match (const struct ASN_record *rec, const char *spec)
+static bool ASN_match (const ASN_record *rec, const char *spec)
 {
   if (!spec)
      return (true);
@@ -918,11 +954,11 @@ static void ASN_dump (const char *spec)
             "%*sNum.  Low              High             Pfx     ASN  Name\n"
             "--------------------------------------------------------------------------\n",
             dword_str(max), g_cfg.ASN.asn_csv_file ? g_cfg.ASN.asn_csv_file : "<none>",
-            width-1, "");
+            width - 1, "");
 
   for (i = 0; i < max; i++)
   {
-    const struct ASN_record *rec = smartlist_get (ASN_entries, i);
+    const ASN_record *rec = smartlist_get (ASN_entries, i);
     char  low_str [MAX_IP4_SZ];
     char  high_str[MAX_IP4_SZ];
 

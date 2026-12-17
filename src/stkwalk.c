@@ -266,23 +266,6 @@ typedef DWORD64 (WINAPI *PTRANSLATE_ADDRESS_ROUTINE64) (
 
 #endif  /* API_VERSION_NUMBER < 9 */
 
-/**
- * \def DEF_WIN_FUNC
- *
- * Handy macro to both define and declare the function-pointer for
- * `dbghelp.dll`, `psapi.dll`, `tlhelp32.dll` and `kernel32.dll` functions.
- */
-#define DEF_WIN_FUNC(ret, f, args)  typedef ret (WINAPI *func_##f) args; \
-                                    static func_##f p_##f = NULL
-
-/**
- * \def DEF_PY_FUNC
- *
- * Similarily for CPython functions which are always `__cdecl`.
- */
-#define DEF_PY_FUNC(ret, f, args)  typedef ret (__cdecl *func_##f) args; \
-                                   static func_##f p_##f = NULL
-
 DEF_WIN_FUNC (BOOL,  SymCleanup, (IN HANDLE process));
 DEF_WIN_FUNC (DWORD, SymGetOptions, (VOID));
 DEF_WIN_FUNC (DWORD, SymSetOptions, (IN DWORD SymOptions));
@@ -362,18 +345,18 @@ DEF_WIN_FUNC (BOOL,   Thread32Next, (HANDLE snap, THREADENTRY32 *te));
 
 #define ADD_VALUE(opt, dll, func)  { opt, NULL, dll, #func, (void**)&p_##func }
 
-static struct LoadTable tlhelp32_funcs[] = {
-              ADD_VALUE (0, "kernel32.dll", CreateToolhelp32Snapshot),
-              ADD_VALUE (0, "kernel32.dll", Module32First),
-              ADD_VALUE (0, "kernel32.dll", Module32Next),
-              ADD_VALUE (0, "kernel32.dll", Thread32First),
-              ADD_VALUE (0, "kernel32.dll", Thread32Next),
-              ADD_VALUE (1, "tlhelp32.dll", CreateToolhelp32Snapshot), /* (1) */
-              ADD_VALUE (1, "tlhelp32.dll", Module32First),            /* (1) */
-              ADD_VALUE (1, "tlhelp32.dll", Module32Next)              /* (1) */
-            };
-            /* (1): tlhelp32.dll is present on Win9x/ME. On Win-NT+ these functions are in kernel32.dll.
-             */
+static LoadTable tlhelp32_funcs[] = {
+                 ADD_VALUE (0, "kernel32.dll", CreateToolhelp32Snapshot),
+                 ADD_VALUE (0, "kernel32.dll", Module32First),
+                 ADD_VALUE (0, "kernel32.dll", Module32Next),
+                 ADD_VALUE (0, "kernel32.dll", Thread32First),
+                 ADD_VALUE (0, "kernel32.dll", Thread32Next),
+                 ADD_VALUE (1, "tlhelp32.dll", CreateToolhelp32Snapshot), /* (1) */
+                 ADD_VALUE (1, "tlhelp32.dll", Module32First),            /* (1) */
+                 ADD_VALUE (1, "tlhelp32.dll", Module32Next)              /* (1) */
+               };
+               /* (1): tlhelp32.dll is present on Win9x/ME. On Win-NT+ these functions are in kernel32.dll.
+                */
 
 /*
  * For `psapi.dll` and `kernel32.dll` functions:
@@ -382,39 +365,39 @@ DEF_WIN_FUNC (BOOL,  EnumProcessModules,   (HANDLE process, HMODULE *module, DWO
 DEF_WIN_FUNC (DWORD, GetModuleFileNameExA, (HANDLE process, HMODULE module, LPSTR lpFilename, DWORD nSize));
 DEF_WIN_FUNC (BOOL,  GetModuleInformation, (HANDLE process, HMODULE module, MODULEINFO *pmi, DWORD nSize));
 
-static struct LoadTable psapi_funcs[] = {
-              ADD_VALUE (1, "kernel32.dll", EnumProcessModules),   /* (1) */
-              ADD_VALUE (1, "kernel32.dll", GetModuleFileNameExA), /* (1) */
-              ADD_VALUE (1, "kernel32.dll", GetModuleInformation), /* (1) */
-              ADD_VALUE (0, "psapi.dll",    EnumProcessModules),
-              ADD_VALUE (0, "psapi.dll",    GetModuleFileNameExA),
-              ADD_VALUE (0, "psapi.dll",    GetModuleInformation)
-             };
-            /* (1) = These are in Kernel32.dll in Win-7+ Win-Server 2008 R2.
-             */
+static LoadTable psapi_funcs[] = {
+                 ADD_VALUE (1, "kernel32.dll", EnumProcessModules),   /* (1) */
+                 ADD_VALUE (1, "kernel32.dll", GetModuleFileNameExA), /* (1) */
+                 ADD_VALUE (1, "kernel32.dll", GetModuleInformation), /* (1) */
+                 ADD_VALUE (0, "psapi.dll",    EnumProcessModules),
+                 ADD_VALUE (0, "psapi.dll",    GetModuleFileNameExA),
+                 ADD_VALUE (0, "psapi.dll",    GetModuleInformation)
+                };
+               /* (1) = These are in Kernel32.dll in Win-7+ Win-Server 2008 R2.
+                */
 
 /*
  * For `dbghelp.dll` functions:
  */
-static struct LoadTable dbghelp_funcs[] = {
-                        ADD_VALUE (0, "dbghelp.dll", SymCleanup),
-                        ADD_VALUE (0, "dbghelp.dll", SymFunctionTableAccess64),
-                        ADD_VALUE (0, "dbghelp.dll", SymGetLineFromAddr64),
-                        ADD_VALUE (0, "dbghelp.dll", SymGetModuleBase64),
-                        ADD_VALUE (0, "dbghelp.dll", SymGetModuleInfo64),
-                        ADD_VALUE (0, "dbghelp.dll", SymGetOptions),
-                        ADD_VALUE (0, "dbghelp.dll", SymGetSymFromAddr64),
-                        ADD_VALUE (0, "dbghelp.dll", SymFromAddr),
-                        ADD_VALUE (0, "dbghelp.dll", SymInitialize),
-                        ADD_VALUE (0, "dbghelp.dll", SymSetOptions),
-                        ADD_VALUE (0, "dbghelp.dll", StackWalk64),
-                        ADD_VALUE (0, "dbghelp.dll", SymLoadModule64),
+static LoadTable dbghelp_funcs[] = {
+                 ADD_VALUE (0, "dbghelp.dll", SymCleanup),
+                 ADD_VALUE (0, "dbghelp.dll", SymFunctionTableAccess64),
+                 ADD_VALUE (0, "dbghelp.dll", SymGetLineFromAddr64),
+                 ADD_VALUE (0, "dbghelp.dll", SymGetModuleBase64),
+                 ADD_VALUE (0, "dbghelp.dll", SymGetModuleInfo64),
+                 ADD_VALUE (0, "dbghelp.dll", SymGetOptions),
+                 ADD_VALUE (0, "dbghelp.dll", SymGetSymFromAddr64),
+                 ADD_VALUE (0, "dbghelp.dll", SymFromAddr),
+                 ADD_VALUE (0, "dbghelp.dll", SymInitialize),
+                 ADD_VALUE (0, "dbghelp.dll", SymSetOptions),
+                 ADD_VALUE (0, "dbghelp.dll", StackWalk64),
+                 ADD_VALUE (0, "dbghelp.dll", SymLoadModule64),
 #if USE_SymEnumSymbolsEx
-                        ADD_VALUE (1, "dbghelp.dll", SymEnumSymbolsEx),
-                        ADD_VALUE (1, "dbghelp.dll", SymSrvGetFileIndexInfo),
+                 ADD_VALUE (1, "dbghelp.dll", SymEnumSymbolsEx),
+                 ADD_VALUE (1, "dbghelp.dll", SymSrvGetFileIndexInfo),
 #endif
-                        ADD_VALUE (0, "dbghelp.dll", UnDecorateSymbolName),
-                      };
+                 ADD_VALUE (0, "dbghelp.dll", UnDecorateSymbolName),
+               };
 
 /*
  * For decoding 'struct _SYMBOL_INFO::Flags'.
@@ -440,29 +423,29 @@ static struct LoadTable dbghelp_funcs[] = {
 #if USE_SymEnumSymbolsEx
 #define ADD_FLAG_VALUE(v)  { v, #v }
 
-static const struct search_list symbol_info_flags[] = {
-                                ADD_FLAG_VALUE (SYMFLAG_CLR_TOKEN),
-                                ADD_FLAG_VALUE (SYMFLAG_CONSTANT),
-                                ADD_FLAG_VALUE (SYMFLAG_EXPORT),
-                                ADD_FLAG_VALUE (SYMFLAG_FORWARDER),
-                                ADD_FLAG_VALUE (SYMFLAG_FRAMEREL),
-                                ADD_FLAG_VALUE (SYMFLAG_FUNCTION),
-                                ADD_FLAG_VALUE (SYMFLAG_ILREL),
-                                ADD_FLAG_VALUE (SYMFLAG_LOCAL),
-                                ADD_FLAG_VALUE (SYMFLAG_METADATA),
-                                ADD_FLAG_VALUE (SYMFLAG_PARAMETER),
-                                ADD_FLAG_VALUE (SYMFLAG_REGISTER),
-                                ADD_FLAG_VALUE (SYMFLAG_REGREL),
-                                ADD_FLAG_VALUE (SYMFLAG_SLOT),
-                                ADD_FLAG_VALUE (SYMFLAG_THUNK),
-                                ADD_FLAG_VALUE (SYMFLAG_TLSREL),
-                                ADD_FLAG_VALUE (SYMFLAG_VALUEPRESENT),
-                                ADD_FLAG_VALUE (SYMFLAG_VIRTUAL),
-                                ADD_FLAG_VALUE (SYMFLAG_NULL),
-                                ADD_FLAG_VALUE (SYMFLAG_FUNC_NO_RETURN),
-                                ADD_FLAG_VALUE (SYMFLAG_SYNTHETIC_ZEROBASE),
-                                ADD_FLAG_VALUE (SYMFLAG_PUBLIC_CODE)
-                              };
+static const search_list symbol_info_flags[] = {
+                         ADD_FLAG_VALUE (SYMFLAG_CLR_TOKEN),
+                         ADD_FLAG_VALUE (SYMFLAG_CONSTANT),
+                         ADD_FLAG_VALUE (SYMFLAG_EXPORT),
+                         ADD_FLAG_VALUE (SYMFLAG_FORWARDER),
+                         ADD_FLAG_VALUE (SYMFLAG_FRAMEREL),
+                         ADD_FLAG_VALUE (SYMFLAG_FUNCTION),
+                         ADD_FLAG_VALUE (SYMFLAG_ILREL),
+                         ADD_FLAG_VALUE (SYMFLAG_LOCAL),
+                         ADD_FLAG_VALUE (SYMFLAG_METADATA),
+                         ADD_FLAG_VALUE (SYMFLAG_PARAMETER),
+                         ADD_FLAG_VALUE (SYMFLAG_REGISTER),
+                         ADD_FLAG_VALUE (SYMFLAG_REGREL),
+                         ADD_FLAG_VALUE (SYMFLAG_SLOT),
+                         ADD_FLAG_VALUE (SYMFLAG_THUNK),
+                         ADD_FLAG_VALUE (SYMFLAG_TLSREL),
+                         ADD_FLAG_VALUE (SYMFLAG_VALUEPRESENT),
+                         ADD_FLAG_VALUE (SYMFLAG_VIRTUAL),
+                         ADD_FLAG_VALUE (SYMFLAG_NULL),
+                         ADD_FLAG_VALUE (SYMFLAG_FUNC_NO_RETURN),
+                         ADD_FLAG_VALUE (SYMFLAG_SYNTHETIC_ZEROBASE),
+                         ADD_FLAG_VALUE (SYMFLAG_PUBLIC_CODE)
+                       };
 
 static const char *sym_flags_decode (DWORD flags)
 {
@@ -516,45 +499,45 @@ static const char *sym_flags_decode (DWORD flags)
 
 #define ADD_TAG_VALUE(v)  { v, #v }
 
-static const struct search_list symbol_tags[] = {
-                                ADD_TAG_VALUE (SymTagNull),
-                                ADD_TAG_VALUE (SymTagExe),
-                                ADD_TAG_VALUE (SymTagCompiland),
-                                ADD_TAG_VALUE (SymTagCompilandDetails),
-                                ADD_TAG_VALUE (SymTagCompilandEnv),
-                                ADD_TAG_VALUE (SymTagFunction),
-                                ADD_TAG_VALUE (SymTagBlock),
-                                ADD_TAG_VALUE (SymTagData),
-                                ADD_TAG_VALUE (SymTagAnnotation),
-                                ADD_TAG_VALUE (SymTagLabel),
-                                ADD_TAG_VALUE (SymTagPublicSymbol),
-                                ADD_TAG_VALUE (SymTagUDT),
-                                ADD_TAG_VALUE (SymTagEnum),
-                                ADD_TAG_VALUE (SymTagFunctionType),
-                                ADD_TAG_VALUE (SymTagPointerType),
-                                ADD_TAG_VALUE (SymTagArrayType),
-                                ADD_TAG_VALUE (SymTagBaseType),
-                                ADD_TAG_VALUE (SymTagTypedef),
-                                ADD_TAG_VALUE (SymTagBaseClass),
-                                ADD_TAG_VALUE (SymTagFriend),
-                                ADD_TAG_VALUE (SymTagFunctionArgType),
-                                ADD_TAG_VALUE (SymTagFuncDebugStart),
-                                ADD_TAG_VALUE (SymTagFuncDebugEnd),
-                                ADD_TAG_VALUE (SymTagUsingNamespace),
-                                ADD_TAG_VALUE (SymTagVTableShape),
-                                ADD_TAG_VALUE (SymTagVTable),
-                                ADD_TAG_VALUE (SymTagCustom),
-                                ADD_TAG_VALUE (SymTagThunk),
-                                ADD_TAG_VALUE (SymTagCustomType),
-                                ADD_TAG_VALUE (SymTagManagedType),
-                                ADD_TAG_VALUE (SymTagDimension),
-                                ADD_TAG_VALUE (SymTagCallSite),
-                                ADD_TAG_VALUE (SymTagInlineSite),
-                                ADD_TAG_VALUE (SymTagBaseInterface),
-                                ADD_TAG_VALUE (SymTagVectorType),
-                                ADD_TAG_VALUE (SymTagMatrixType),
-                                ADD_TAG_VALUE (SymTagHLSLType)
-                              };
+static const search_list symbol_tags[] = {
+                         ADD_TAG_VALUE (SymTagNull),
+                         ADD_TAG_VALUE (SymTagExe),
+                         ADD_TAG_VALUE (SymTagCompiland),
+                         ADD_TAG_VALUE (SymTagCompilandDetails),
+                         ADD_TAG_VALUE (SymTagCompilandEnv),
+                         ADD_TAG_VALUE (SymTagFunction),
+                         ADD_TAG_VALUE (SymTagBlock),
+                         ADD_TAG_VALUE (SymTagData),
+                         ADD_TAG_VALUE (SymTagAnnotation),
+                         ADD_TAG_VALUE (SymTagLabel),
+                         ADD_TAG_VALUE (SymTagPublicSymbol),
+                         ADD_TAG_VALUE (SymTagUDT),
+                         ADD_TAG_VALUE (SymTagEnum),
+                         ADD_TAG_VALUE (SymTagFunctionType),
+                         ADD_TAG_VALUE (SymTagPointerType),
+                         ADD_TAG_VALUE (SymTagArrayType),
+                         ADD_TAG_VALUE (SymTagBaseType),
+                         ADD_TAG_VALUE (SymTagTypedef),
+                         ADD_TAG_VALUE (SymTagBaseClass),
+                         ADD_TAG_VALUE (SymTagFriend),
+                         ADD_TAG_VALUE (SymTagFunctionArgType),
+                         ADD_TAG_VALUE (SymTagFuncDebugStart),
+                         ADD_TAG_VALUE (SymTagFuncDebugEnd),
+                         ADD_TAG_VALUE (SymTagUsingNamespace),
+                         ADD_TAG_VALUE (SymTagVTableShape),
+                         ADD_TAG_VALUE (SymTagVTable),
+                         ADD_TAG_VALUE (SymTagCustom),
+                         ADD_TAG_VALUE (SymTagThunk),
+                         ADD_TAG_VALUE (SymTagCustomType),
+                         ADD_TAG_VALUE (SymTagManagedType),
+                         ADD_TAG_VALUE (SymTagDimension),
+                         ADD_TAG_VALUE (SymTagCallSite),
+                         ADD_TAG_VALUE (SymTagInlineSite),
+                         ADD_TAG_VALUE (SymTagBaseInterface),
+                         ADD_TAG_VALUE (SymTagVectorType),
+                         ADD_TAG_VALUE (SymTagMatrixType),
+                         ADD_TAG_VALUE (SymTagHLSLType)
+                       };
 
 static const char *sym_tag_decode (unsigned tag)
 {
@@ -609,15 +592,15 @@ typedef struct PyModuleDef {
       } PyModuleDef;
 
 #if USE_Py_inject_code
-  DEF_PY_FUNC (PyObject*, PyModule_Create2, (PyModuleDef *m_def, int api_ver));
-  DEF_PY_FUNC (PyObject*, PyModule_New,     (const char *module));
+  DEF_C_FUNC (PyObject*, PyModule_Create2, (PyModuleDef *m_def, int api_ver));
+  DEF_C_FUNC (PyObject*, PyModule_New,     (const char *module));
 #endif
 
 typedef int (*Py_AuditHookFunction) (const char *event, PyObject *args, void *userdata);
 
-DEF_PY_FUNC (int,          PySys_AddAuditHook, (Py_AuditHookFunction hook, void *user_data));
-DEF_PY_FUNC (int,          PyArg_ParseTuple,   (PyObject *o, const char *, ...));
-DEF_PY_FUNC (const char *, PyUnicode_AsUTF8,   (PyObject *o));
+DEF_C_FUNC (int,          PySys_AddAuditHook, (Py_AuditHookFunction hook, void *user_data));
+DEF_C_FUNC (int,          PyArg_ParseTuple,   (PyObject *o, const char *, ...));
+DEF_C_FUNC (const char *, PyUnicode_AsUTF8,   (PyObject *o));
 
 /*
  * The table of "audit events":
@@ -911,7 +894,7 @@ static void enumerate_py_DLLs (void)
  */
 static void modules_list_add (const char *module, ULONG_PTR base_addr, DWORD size)
 {
-  struct ModuleEntry *me = malloc (sizeof(*me) + strlen(module) + 1);
+  ModuleEntry *me = malloc (sizeof(*me) + strlen(module) + 1);
 
   me->module_name = strcpy ((char*)(me+1), module);
   me->base_addr   = base_addr;
@@ -925,7 +908,7 @@ static void modules_list_add (const char *module, ULONG_PTR base_addr, DWORD siz
  */
 static void module_free (void *m)
 {
-  struct ModuleEntry *me = (struct ModuleEntry*) m;
+  ModuleEntry *me = (ModuleEntry*) m;
 
   free (me);
 }
@@ -944,7 +927,7 @@ static void modules_list_free (void)
  */
 static void symbols_free (void *s)
 {
-  struct SymbolEntry *se = (struct SymbolEntry*) s;
+  SymbolEntry *se = (SymbolEntry*) s;
 
   free (se->func_name);
   free (se->file_name);
@@ -963,7 +946,7 @@ static void symbols_list_free (void)
 #if USE_SymEnumSymbolsEx
 static DWORD enum_and_load_symbols (const char *module)
 {
-  const struct ModuleEntry *me;
+  const ModuleEntry *me;
   DWORD num;
   bool  is_last = false;
   int   mod_len, sym_len;
@@ -989,7 +972,7 @@ static DWORD enum_and_load_symbols (const char *module)
  */
 DWORD StackWalkSymbols (smartlist_t **sl_p)
 {
-  const struct ModuleEntry *me;
+  const ModuleEntry *me;
   DWORD num = 0;
   int   mod_len, sym_len;
 
@@ -1215,8 +1198,8 @@ cleanup:
  */
 static int compare_on_baseaddr (const void **_a, const void **_b)
 {
-  const struct ModuleEntry *a = *_a;
-  const struct ModuleEntry *b = *_b;
+  const ModuleEntry *a = *_a;
+  const ModuleEntry *b = *_b;
 
   g_num_compares++;
 
@@ -1302,7 +1285,7 @@ static void print_modules_and_pdb_info (bool do_sort)
 
   for (i = 0; i < max; i++)
   {
-    const struct ModuleEntry *me = smartlist_get (g_modules_list, i);
+    const ModuleEntry *me = smartlist_get (g_modules_list, i);
 
     C_printf ("  %-*s 0x%" ADDR_FMT " %7s kB",
               (int)mod_len, shorten_path2(me->module_name, mod_len),
@@ -1390,8 +1373,8 @@ static bool check_quit (void)
 
 static void enum_and_load_modules (void)
 {
-  struct ModuleEntry *me;
-  int    i, max, rc = 0;
+  ModuleEntry *me;
+  int i, max, rc = 0;
 
   if (g_cfg.use_toolhlp32)
      rc = GetModuleList_TLHELP32();   /* Try `tlhelp32.dll` API */
@@ -1517,7 +1500,7 @@ static int find_module_index (const char *module, ULONG64 base_addr)
 
   for (i = 0; i < max; i++)
   {
-    const struct ModuleEntry *me = smartlist_get (g_modules_list, i);
+    const ModuleEntry *me = smartlist_get (g_modules_list, i);
 
     if (module && !stricmp(module, me->module_name))
        return (i);
@@ -1541,7 +1524,7 @@ static int null_C_printf (const char *fmt, ...)
  */
 static BOOL CALLBACK enum_symbols_proc (SYMBOL_INFO *sym, ULONG sym_size, void *arg)
 {
-  struct SymbolEntry *se;
+  SymbolEntry *se;
 
   bool is_cv_cpp, is_gnu_cpp;
 
@@ -1572,9 +1555,9 @@ static BOOL CALLBACK enum_symbols_proc (SYMBOL_INFO *sym, ULONG sym_size, void *
   static bool is_ours  = false;
   static bool have_PDB = false;
 
-  static ULONG64 last_base_addr;
-  static char   *module;
-  static struct ModuleEntry *me;
+  static ULONG64      last_base_addr;
+  static char        *module;
+  static ModuleEntry *me;
 
   if (check_quit() > 0)
      return (FALSE);
@@ -1707,14 +1690,14 @@ junk_sym:
 }
 
 /*
- * smartlist_sort() helper: return -1, 1, or 0 based on comparison of two
- * 'struct SymbolEntry'.
+ * smartlist_sort() helper: return -1, 1, or 0 based on comparison
+ * of two 'SymbolEntry' elements.
  * Sort on address.
  */
 static int compare_on_addr (const void **_a, const void **_b)
 {
-  const struct SymbolEntry *a = *_a;
-  const struct SymbolEntry *b = *_b;
+  const SymbolEntry *a = *_a;
+  const SymbolEntry *b = *_b;
 
   g_num_compares++;
 
@@ -1732,10 +1715,10 @@ static int compare_on_addr (const void **_a, const void **_b)
  */
 static DWORD enum_module_symbols (smartlist_t *sl, const char *module, bool is_last, bool verbose)
 {
-  struct ModuleEntry *me;
-  char  *dot;
-  char   pattern [_MAX_PATH+3];
-  int    idx, save;
+  ModuleEntry *me;
+  char        *dot;
+  char         pattern [_MAX_PATH+3];
+  int          idx, save;
 
   TRACE (3, "\nEnumerating all PDB symbols for %s:\n", module);
 

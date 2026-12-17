@@ -84,10 +84,10 @@ static DWORD num_4_compare;
  */
 static DWORD num_6_compare;
 
-static int  geoip4_CSV_add (struct CSV_context *ctx, const char *value);
-static int  geoip6_CSV_add (struct CSV_context *ctx, const char *value);
+static int  geoip4_CSV_add (CSV_context *ctx, const char *value);
+static int  geoip6_CSV_add (CSV_context *ctx, const char *value);
 static int  geoip4_add_entry (DWORD low, DWORD high, const char *country);
-static int  geoip6_add_entry (const struct in6_addr *low, const struct in6_addr *high, const char *country);
+static int  geoip6_add_entry (const IN6_ADDR *low, const IN6_ADDR *high, const char *country);
 static void geoip_stats_init (void);
 static void geoip_stats_exit (void);
 static void geoip_make_c_lists (void);
@@ -105,19 +105,19 @@ static smartlist_t *geoip_ipv4_entries = NULL;
  */
 static smartlist_t *geoip_ipv6_entries = NULL;
 
-/**\struct geoip_stats
+/**\typedef geoip_stats
  *
  * Structure for counting countries found at run-time.
  */
-struct geoip_stats {
-       uint64  num4;         /**< Total # of times seen in an IPv4-address */
-       uint64  num6;         /**< Total # of times seen in an IPv6-address */
-       char    country [2];  /**< 2 letter ISO-3166 2 letter Country-code */
-       char    flag;         /**< The country was seen in IPv4 or IPv6 address(es). <br>
-                              *   If the address was found by `ip2loc_get_ipv4_entry()` or `ip2loc_get_ipv6_entry()`
-                              *   the flag `GEOIP_VIA_IP2LOC` is also set.
-                              */
-    };
+typedef struct geoip_stats {
+        uint64  num4;         /**< Total # of times seen in an IPv4-address */
+        uint64  num6;         /**< Total # of times seen in an IPv6-address */
+        char    country [2];  /**< 2 letter ISO-3166 2 letter Country-code */
+        char    flag;         /**< The country was seen in IPv4 or IPv6 address(es). <br>
+                               *   If the address was found by `ip2loc_get_ipv4_entry()` or `ip2loc_get_ipv6_entry()`
+                               *   the flag `GEOIP_VIA_IP2LOC` is also set.
+                               */
+     } GEOIP_STATS;
 
 /**
  * \def GEOIP_STAT_IPV4
@@ -138,7 +138,7 @@ struct geoip_stats {
  * An array of statistics for each country.
  * Updated by `geoip_stats_update()` as countries are discovered from IPv4/IPv6 addresses.
  */
-static struct geoip_stats *geoip_stats_buf = NULL;
+static GEOIP_STATS *geoip_stats_buf = NULL;
 
 /**
  * `smartlist_sort()` helper.
@@ -150,8 +150,8 @@ static struct geoip_stats *geoip_stats_buf = NULL;
  */
 static int geoip_ipv4_compare_entries (const void **_a, const void **_b)
 {
-  const struct ipv4_node *a = *_a;
-  const struct ipv4_node *b = *_b;
+  const ipv4_node *a = *_a;
+  const ipv4_node *b = *_b;
 
   if (a->low < b->low)
      return (-1);
@@ -164,15 +164,15 @@ static int geoip_ipv4_compare_entries (const void **_a, const void **_b)
  * `smartlist_bsearch()` helper.
  *
  * Returns -1, 1, or 0 based on comparison of an IP (a pointer
- * to a `DWORD` on host order) to a `struct ipv4_node` element.
+ * to a `DWORD` on host order) to a `ipv4_node` element.
  *
  * \param[in] key    the IPv4 address to search for.
  * \param[in] member a pointer to the entry in `geoip_ipv4_entries` to test for range membership.
  */
 static int geoip_ipv4_compare_key_to_entry (const void *key, const void **member)
 {
-  const struct ipv4_node *entry = *member;
-  const DWORD             addr  = *(const DWORD*) key;
+  const ipv4_node *entry = *member;
+  const DWORD      addr  = *(const DWORD*) key;
 
   num_4_compare++;
 
@@ -186,38 +186,38 @@ static int geoip_ipv4_compare_key_to_entry (const void *key, const void **member
 /**
  * `smartlist_sort()` helper.
  *
- * Returns -1, 1, or 0 based on comparison of two `struct ipv6_node` elements.
+ * Returns -1, 1, or 0 based on comparison of two `ipv6_node` elements.
  *
  * \param[in] _a  the address to the first node for comparision.
  * \param[in] _b  the address to the second node for comparision.
  */
 static int geoip_ipv6_compare_entries (const void **_a, const void **_b)
 {
-  const struct ipv6_node *a = *_a;
-  const struct ipv6_node *b = *_b;
+  const ipv6_node *a = *_a;
+  const ipv6_node *b = *_b;
 
-  return memcmp (a->low.s6_addr, b->low.s6_addr, sizeof(struct in6_addr));
+  return memcmp (a->low.s6_addr, b->low.s6_addr, sizeof(IN6_ADDR));
 }
 
 /**
  * `smartlist_bsearch()` helper.
  *
  * Returns -1, 1, or 0 based on comparison of an IPv6
- * (a pointer to an `struct in6_addr`) to a `struct ipv6_node`.
+ * (a pointer to an `IN6_ADDR`) to a `ipv6_node`.
  *
  * \param[in] key    the IPv6 address to search for.
  * \param[in] member a pointer to the entry in `geoip_ipv6_entries` to test for range membership.
  */
 static int geoip_ipv6_compare_key_to_entry (const void *key, const void **member)
 {
-  const struct ipv6_node *entry = *member;
-  const struct in6_addr  *addr  = key;
+  const ipv6_node *entry = *member;
+  const IN6_ADDR  *addr  = key;
 
   num_6_compare++;
 
-  if (memcmp(addr->s6_addr, entry->low.s6_addr, sizeof(struct in6_addr)) < 0)
+  if (memcmp(addr->s6_addr, entry->low.s6_addr, sizeof(IN6_ADDR)) < 0)
      return (-1);
-  if (memcmp(addr->s6_addr, entry->high.s6_addr, sizeof(struct in6_addr)) > 0)
+  if (memcmp(addr->s6_addr, entry->high.s6_addr, sizeof(IN6_ADDR)) > 0)
      return (1);
   return (0);
 }
@@ -278,7 +278,7 @@ static void geoip_ipv6_add_specials (void)
 
   for (i = 0; i < DIM(priv); i++)
   {
-    struct in6_addr low, high;
+    IN6_ADDR low, high;
 
     INET_addr_pton2 (AF_INET6, priv[i].low, &low);
     INET_addr_pton2 (AF_INET6, priv[i].high, &high);
@@ -294,8 +294,8 @@ static void geoip_ipv6_add_specials (void)
  */
 static DWORD geoip_parse_file (const char *file, int family)
 {
-  struct CSV_context ctx;
-  DWORD  num = 0;
+  CSV_context ctx;
+  DWORD       num = 0;
 
   TRACE (4, "address-family: %d, file: %s.\n", family, file);
 
@@ -397,7 +397,7 @@ void geoip_exit (void)
  * \param[in]  ctx   the CSV context structure.
  * \param[in]  value the value for this CSV field in record `ctx->rec_num`.
  */
-static int geoip4_CSV_add (struct CSV_context *ctx, const char *value)
+static int geoip4_CSV_add (CSV_context *ctx, const char *value)
 {
   static char   country[3];
   static u_long low, high;
@@ -426,10 +426,10 @@ static int geoip4_CSV_add (struct CSV_context *ctx, const char *value)
  * \param[in]  ctx   the CSV context structure.
  * \param[in]  value the value for this CSV field in record `ctx->rec_num`.
  */
-static int geoip6_CSV_add (struct CSV_context *ctx, const char *value)
+static int geoip6_CSV_add (CSV_context *ctx, const char *value)
 {
-  static char            country[3];
-  static struct in6_addr low, high;
+  static char     country[3];
+  static IN6_ADDR low, high;
   int    rc = 1;
 
   switch (ctx->field_num)
@@ -461,7 +461,7 @@ static int geoip6_CSV_add (struct CSV_context *ctx, const char *value)
  */
 static int geoip4_add_entry (DWORD low, DWORD high, const char *country)
 {
-  struct ipv4_node *entry = malloc (sizeof(*entry));
+  ipv4_node *entry = malloc (sizeof(*entry));
 
   if (!entry)
      return (0);
@@ -481,9 +481,9 @@ static int geoip4_add_entry (DWORD low, DWORD high, const char *country)
  * \param[in] country  The short country associated with this IPv6-block. <br>
  *                     Or the `-X` remark if this IPv6-block is a special address.
  */
-static int geoip6_add_entry (const struct in6_addr *low, const struct in6_addr *high, const char *country)
+static int geoip6_add_entry (const IN6_ADDR *low, const IN6_ADDR *high, const char *country)
 {
-  struct ipv6_node *entry = malloc (sizeof(*entry));
+  ipv6_node *entry = malloc (sizeof(*entry));
 
   if (!entry)
      return (0);
@@ -498,7 +498,7 @@ static int geoip6_add_entry (const struct in6_addr *low, const struct in6_addr *
 /**
  * This is global here to get the location (city, region and optionally latitude/longitude) later on.
  */
-static struct ip2loc_entry g_ip2loc_entry;
+static ip2loc_entry g_ip2loc_entry;
 
 #define IP2LOC_IS_GOOD()  (g_ip2loc_entry.country_short[0] >= 'A' && \
                            g_ip2loc_entry.country_short[0] <= 'Z')
@@ -513,11 +513,11 @@ static struct ip2loc_entry g_ip2loc_entry;
  *
  * \param[in] addr  The IPv4 address to get the country for.
  */
-const char *geoip_get_country_by_ipv4 (const struct in_addr *addr)
+const char *geoip_get_country_by_ipv4 (const IN_ADDR *addr)
 {
-  struct ipv4_node *entry = NULL;
-  char     buf [25];
-  unsigned num;
+  ipv4_node *entry = NULL;
+  char       buf [25];
+  unsigned   num;
 
   IP2LOC_SET_BAD();
   num_4_compare = 0;
@@ -550,7 +550,7 @@ const char *geoip_get_country_by_ipv4 (const struct in_addr *addr)
 }
 
 /**
- * Given an IPv6 address,  return an ISO-3166 2 letter country-code
+ * Given an IPv6 address, return an ISO-3166 2 letter country-code
  * representing the country to which that address belongs, or NULL for
  * `No geoip information available`.
  *
@@ -558,11 +558,11 @@ const char *geoip_get_country_by_ipv4 (const struct in_addr *addr)
  *
  * \param[in] addr  The IPv6 address to get the country for.
  */
-const char *geoip_get_country_by_ipv6 (const struct in6_addr *addr)
+const char *geoip_get_country_by_ipv6 (const IN6_ADDR *addr)
 {
-  struct ipv6_node *entry = NULL;
-  char     buf [MAX_IP6_SZ+1];
-  unsigned num;
+  ipv6_node *entry = NULL;
+  char       buf [MAX_IP6_SZ+1];
+  unsigned   num;
 
   IP2LOC_SET_BAD();
   num_6_compare = 0;
@@ -598,7 +598,7 @@ const char *geoip_get_country_by_ipv6 (const struct in6_addr *addr)
  *
  * \param[in] ip4  The IPv4 address to get the location for (not used though).
  */
-const char *geoip_get_location_by_ipv4 (const struct in_addr *ip4)
+const char *geoip_get_location_by_ipv4 (const IN_ADDR *ip4)
 {
   static char buf [100];
 
@@ -619,7 +619,7 @@ const char *geoip_get_location_by_ipv4 (const struct in_addr *ip4)
  *
  * \param[in] ip6 The IPv6 address to get the location for.
  */
-const char *geoip_get_location_by_ipv6 (const struct in6_addr *ip6)
+const char *geoip_get_location_by_ipv6 (const IN6_ADDR *ip6)
 {
   static char buf [100];
 
@@ -644,9 +644,9 @@ const char *geoip_get_location_by_ipv6 (const struct in6_addr *ip6)
  *            But both `ret->longitude` and `ret->latitude` could be 0.0 depending on the
  *            IP2location file used.
  */
-const position *geoip_get_position_by_ipv4 (const struct in_addr *ip4)
+const position *geoip_get_position_by_ipv4 (const IN_ADDR *ip4)
 {
-  static struct position ret;
+  static position ret;
 
   if (IP2LOC_IS_GOOD())
   {
@@ -670,9 +670,9 @@ const position *geoip_get_position_by_ipv4 (const struct in_addr *ip4)
  *            But both `ret->longitude` and `ret->latitude` could be 0.0 depending on the
  *            IP2location file used.
  */
-const position *geoip_get_position_by_ipv6 (const struct in6_addr *ip6)
+const position *geoip_get_position_by_ipv6 (const IN6_ADDR *ip6)
 {
-  static struct position ret;
+  static position ret;
 
   if (IP2LOC_IS_GOOD())
   {
@@ -719,16 +719,16 @@ enum Continent {
      C_AN        /* Antarctica */
   };
 
-/**\struct country_list
+/**\typedef COUNTRY_LIST
  *
  * Structure for ISO-3166-2 country information.
  */
-struct country_list {
-       int            country_number; /**< ISO-3166-2 country number */
-       char           short_name[3];  /**< A2 short country code */
-       enum Continent continent;      /**< The continet of the country */
-       const char    *long_name;      /**< normal (long) country name */
-     };
+typedef struct country_list {
+        int            country_number; /**< ISO-3166-2 country number */
+        char           short_name[3];  /**< A2 short country code */
+        enum Continent continent;      /**< The continet of the country */
+        const char    *long_name;      /**< normal (long) country name */
+      } COUNTRY_LIST;
 
 /**
  * The ISO-3166-2 list of countries.
@@ -737,7 +737,7 @@ struct country_list {
  *  ftp://ftp.ripe.net/iso3166-countrycodes.txt <br>
  *  https://en.wikipedia.org/wiki/ISO_3166-2
  */
-static const struct country_list c_list[] = {
+static const COUNTRY_LIST c_list[] = {
        {   4, "af", C_AS, "Afghanistan"                          },
        { 248, "ax", C_EU, "Åland Island"                         },
        {   8, "al", C_EU, "Albania"                              },
@@ -993,8 +993,8 @@ static const struct country_list c_list[] = {
        { 716, "zw", C_AF, "Zimbabwe"                             }
      };
 
-static struct country_list *c_list_sorted_on_short_name = NULL;
-static struct country_list *c_list_sorted_on_country_number = NULL;
+static COUNTRY_LIST *c_list_sorted_on_short_name = NULL;
+static COUNTRY_LIST *c_list_sorted_on_country_number = NULL;
 
 typedef int (*Qsort_func) (const void *a, const void *b);
 
@@ -1003,16 +1003,16 @@ typedef int (*Qsort_func) (const void *a, const void *b);
  */
 static int compare_on_short_name (const void *_a, const void *_b)
 {
-  const struct country_list *a = (const struct country_list*) _a;
-  const struct country_list *b = (const struct country_list*) _b;
+  const COUNTRY_LIST *a = (const COUNTRY_LIST*) _a;
+  const COUNTRY_LIST *b = (const COUNTRY_LIST*) _b;
 
   return memcmp (&a->short_name, &b->short_name, sizeof(a->short_name));
 }
 
-static int compare_on_country_number  (const void *_a, const void *_b)
+static int compare_on_country_number (const void *_a, const void *_b)
 {
-  const struct country_list *a = (const struct country_list*) _a;
-  const struct country_list *b = (const struct country_list*) _b;
+  const COUNTRY_LIST *a = (const COUNTRY_LIST*) _a;
+  const COUNTRY_LIST *b = (const COUNTRY_LIST*) _b;
 
   return (a->country_number - b->country_number);
 }
@@ -1022,26 +1022,24 @@ static int compare_on_country_number  (const void *_a, const void *_b)
  */
 static int compare2_on_short_name (const void *a, const void *b)
 {
-  const char                *key    = (const char*) a;
-  const struct country_list *member = (const struct country_list*) b;
+  const char         *key    = (const char*) a;
+  const COUNTRY_LIST *member = (const COUNTRY_LIST*) b;
 
   return memcmp (key, &member->short_name, sizeof(member->short_name));
 }
 
 static int compare2_on_country_number (const void *a, const void *b)
 {
-  int                       *key    = (int*) a;
-  const struct country_list *member = (const struct country_list*) b;
+  int                *key    = (int*) a;
+  const COUNTRY_LIST *member = (const COUNTRY_LIST*) b;
 
   return (*key - member->country_number);
 }
 
-static void make_c_list (struct country_list **list_p,
-                         Qsort_func compare,
-                         const char *list_name)
+static void make_c_list (COUNTRY_LIST **list_p, Qsort_func compare, const char *list_name)
 {
-  struct country_list *list;
-  size_t i, size = sizeof (c_list);
+  COUNTRY_LIST *list;
+  size_t  i, size = sizeof (c_list);
 
   list = malloc (size);
   *list_p = list;
@@ -1109,7 +1107,7 @@ const char *geoip_get_short_name_by_idx (int idx)
  */
 const char *geoip_get_continent_name (int continent)
 {
-  static const struct search_list continents[] = {
+  static const search_list continents[] = {
                     { C_NONE, "??" },
                     { C_EU,   "Europe" },
                     { C_AS,   "Asia" },
@@ -1129,7 +1127,7 @@ const char *geoip_get_continent_name (int continent)
  */
 const char *geoip_get_long_name_by_A2 (const char *short_name)
 {
-  const struct country_list *list;
+  const COUNTRY_LIST *list;
   size_t i, num = DIM(c_list);
 
   if (!short_name)
@@ -1161,7 +1159,7 @@ const char *geoip_get_long_name_by_A2 (const char *short_name)
  */
 const char *geoip_get_long_name_by_id (int number)
 {
-  const struct country_list *list;
+  const COUNTRY_LIST *list;
   size_t i, num = DIM(c_list);
 
   /**
@@ -1235,7 +1233,7 @@ static void geoip_stats_exit (void)
  */
 static void geoip_stats_update (const char *country_A2, int flag)
 {
-  struct geoip_stats *stats;
+  GEOIP_STATS *stats;
   int    c1, c2 = (int)country_A2[0] + ((int)country_A2[1] << 8);
   size_t i;
 
@@ -1269,7 +1267,7 @@ static void geoip_stats_update (const char *country_A2, int flag)
  */
 int geoip_stats_is_unique (const char *country_A2, int flag)
 {
-  const struct geoip_stats *stats;
+  const  GEOIP_STATS *stats;
   int    c1, c2 = (int)country_A2[0] + ((int)country_A2[1] << 8);
   size_t i;
 
@@ -1302,7 +1300,7 @@ int geoip_stats_is_unique (const char *country_A2, int flag)
  */
 void geoip_num_unique_countries (DWORD *num_ip4, DWORD *num_ip6, DWORD *num_ip2loc4, DWORD *num_ip2loc6)
 {
-  const struct geoip_stats *stats;
+  const  GEOIP_STATS *stats;
   DWORD  n4 = 0, n6 = 0;
   DWORD  ip2loc_n4 = 0;
   DWORD  ip2loc_n6 = 0;
@@ -1361,7 +1359,7 @@ uint64 geoip_get_stats_by_idx (int idx)
  */
 uint64 geoip_get_stats_by_number (int number)
 {
-  const struct country_list *list = c_list + 0;
+  const COUNTRY_LIST *list = c_list + 0;
   size_t i, num = DIM(c_list);
 
   for (i = 0; number > 0 && i < num; i++, list++)
@@ -1486,7 +1484,7 @@ static int network_len32 (DWORD hi, DWORD lo)
  * Figure out the prefix length by checking the common `1`s in each
  * of the 16 BYTEs in IPv6-addresses `*a` and `*b`.
  */
-static int network_len128 (const struct in6_addr *a, const struct in6_addr *b)
+static int network_len128 (const IN6_ADDR *a, const IN6_ADDR *b)
 {
   int  i, j, bits = 0;
   BYTE v;
@@ -1502,16 +1500,14 @@ quit:
   return (128 - bits);
 }
 
-static int check_ipv4_unallocated (int dump_cidr,
-                                   const struct ipv4_node *entry, const struct ipv4_node *last,
-                                   long *diff_p)
+static int check_ipv4_unallocated (int dump_cidr, const ipv4_node *entry, const ipv4_node *last, long *diff_p)
 {
-  struct in_addr addr;
-  long   diff = (long)(entry->low - last->high);
-  int    len;
-  bool   special = false;
-  bool   mcast   = false;
-  bool   global  = false;
+  IN_ADDR addr;
+  long    diff = (long)(entry->low - last->high);
+  int     len;
+  bool    special = false;
+  bool    mcast   = false;
+  bool    global  = false;
   const char *remark = NULL;
 
   if (diff > 1)
@@ -1558,7 +1554,7 @@ static void dump_ipv4_entries (int dump_cidr)
   DWORD missing_blocks = 0;
   DWORD missing_addr = 0;
   long  diff = 0;
-  const struct ipv4_node *last = NULL;
+  const ipv4_node *last = NULL;
 
   C_puts ("IPv4 entries:\n Index: ");
   if (dump_cidr)
@@ -1568,7 +1564,7 @@ static void dump_ipv4_entries (int dump_cidr)
   max = geoip_ipv4_entries ? smartlist_len (geoip_ipv4_entries) : 0;
   for (i = 0; i < max; i++)
   {
-    const struct ipv4_node *entry = smartlist_get (geoip_ipv4_entries, i);
+    const ipv4_node *entry = smartlist_get (geoip_ipv4_entries, i);
 
     if (last)
     {
@@ -1599,7 +1595,7 @@ static void dump_ipv4_entries (int dump_cidr)
   C_printf ("totalling %s missing IPv4 addresses.\n", dword_str(missing_addr));
 }
 
-static int check_ipv6_unallocated (int dump_cidr, const struct ipv6_node *entry, const struct ipv6_node *last, uint64 *diff_p)
+static int check_ipv6_unallocated (int dump_cidr, const ipv6_node *entry, const ipv6_node *last, uint64 *diff_p)
 {
 #if 0    /* \todo */
   uint64 diff = (long)(entry->low - last->high);
@@ -1641,7 +1637,7 @@ static void dump_ipv6_entries (int dump_cidr)
   uint64 missing_blocks = 0;
   uint64 missing_addr = 0;
   uint64 diff;
-  const struct ipv6_node *last = NULL;
+  const  ipv6_node *last = NULL;
 
   C_puts ("IPv6 entries:\nIndex: ");
 
@@ -1652,7 +1648,7 @@ static void dump_ipv6_entries (int dump_cidr)
   max = geoip_ipv6_entries ? smartlist_len (geoip_ipv6_entries) : 0;
   for (i = 0; i < max; i++)
   {
-    const struct ipv6_node *entry = smartlist_get (geoip_ipv6_entries, i);
+    const ipv6_node *entry = smartlist_get (geoip_ipv6_entries, i);
     char  low  [MAX_IP6_SZ+1] = "?";
     char  high [MAX_IP6_SZ+1] = "?";
     int   nw_len;
@@ -1693,10 +1689,10 @@ static void dump_ipv6_entries (int dump_cidr)
 
 static void dump_num_ip_blocks_by_country (void)
 {
-  const struct country_list *list = c_list + 0;
-  size_t                     i, num_c = DIM(c_list);
-  size_t                    *counts4 = alloca (sizeof(*counts4) * num_c);
-  size_t                    *counts6 = alloca (sizeof(*counts6) * num_c);
+  const COUNTRY_LIST *list = c_list + 0;
+  size_t              i, num_c = DIM(c_list);
+  size_t             *counts4 = alloca (sizeof(*counts4) * num_c);
+  size_t             *counts6 = alloca (sizeof(*counts6) * num_c);
 
   memset (counts4, 0, sizeof(*counts4) * num_c);
   memset (counts6, 0, sizeof(*counts6) * num_c);
@@ -1711,7 +1707,8 @@ static void dump_num_ip_blocks_by_country (void)
 
        for (j = 0; j < max; j++)
        {
-         const struct ipv4_node *entry = smartlist_get (geoip_ipv4_entries, j);
+         const ipv4_node *entry = smartlist_get (geoip_ipv4_entries, j);
+
          if (!strnicmp(entry->country, list->short_name, 2))
          {
            counts4[i]++;
@@ -1729,7 +1726,8 @@ static void dump_num_ip_blocks_by_country (void)
 
        for (j = 0; j < max; j++)
        {
-         const struct ipv6_node *entry = smartlist_get (geoip_ipv6_entries, j);
+         const ipv6_node *entry = smartlist_get (geoip_ipv6_entries, j);
+
          if (!strnicmp(entry->country, list->short_name, 2))
             counts6[i]++;
        }
@@ -1749,8 +1747,8 @@ static void dump_num_ip_blocks_by_country (void)
  * `geoip_get_country_by_ipv4()` or `geoip_get_country_by_ipv6()`.
  *
  * Just mimick the code in `geoip_get_location_by_ipvX()` here
- * as those functions doesn't use it's `struct in_addr *` and
- * `struct in6_addr *` arguments.
+ * as those functions doesn't use it's `IN_ADDR *` and
+ * `IN6_ADDR *` arguments.
  */
 static const char *get_location (void)
 {
@@ -1801,10 +1799,7 @@ const char *geoip_get_map_url (const position *pos)
 /**
  * Common code for testing an IPv4 or IPv6 address.
  */
-static void test_addr_common (const char            *addr_str,
-                              const struct in_addr  *a4,
-                              const struct in6_addr *a6,
-                              bool use_ip2loc)
+static void test_addr_common (const char *addr_str, const IN_ADDR *a4, const IN6_ADDR *a6, bool use_ip2loc)
 {
   const char *location = NULL;
   const char *comment  = NULL;
@@ -1875,7 +1870,7 @@ static void test_addr_common (const char            *addr_str,
       else if (a6 && !stricmp(remark, "IPv4 compatible"))
       {
         C_printf ("Recursing for a \"%s\" address.\n", remark);
-        test_addr_common (addr_str, (const struct in_addr*)&a6->s6_words[6], NULL, use_ip2loc);
+        test_addr_common (addr_str, (const IN_ADDR*)&a6->s6_words[6], NULL, use_ip2loc);
         return;
       }
       else
@@ -1915,7 +1910,7 @@ static void test_addr_common (const char            *addr_str,
 
   if (excluded && (g_cfg.IANA.enable || g_cfg.ASN.enable))
   {
-    struct IANA_record rec;
+    IANA_record rec;
 
     if (a4 && iana_find_by_ip4_address(a4, &rec))
     {
@@ -1964,9 +1959,9 @@ static void test_addr_common (const char            *addr_str,
   C_printf ("  %.0f usec\n", get_timestamp_now() - ts_now);
 }
 
-static struct addrinfo *resolve_addr_or_name (const char *addr_or_host, int af)
+static ADDRINFOA *resolve_addr_or_name (const char *addr_or_host, int af)
 {
-  struct addrinfo hints, *res = NULL;
+  ADDRINFOA hints, *res = NULL;
 
   memset (&hints, '\0', sizeof(hints));
   hints.ai_family   = af;
@@ -1978,11 +1973,11 @@ static struct addrinfo *resolve_addr_or_name (const char *addr_or_host, int af)
 
 static void test_addr4 (const char *ip4_addr, bool use_ip2loc)
 {
-  struct addrinfo *ai = resolve_addr_or_name (ip4_addr, AF_INET);
+  ADDRINFOA *ai = resolve_addr_or_name (ip4_addr, AF_INET);
 
   if (ai)
   {
-    const struct sockaddr_in *sa = (struct sockaddr_in*) ai->ai_addr;
+    const SOCKADDR_IN *sa = (SOCKADDR_IN*) ai->ai_addr;
 
     test_addr_common (ip4_addr, &sa->sin_addr, NULL, use_ip2loc);
     freeaddrinfo (ai);
@@ -1993,11 +1988,11 @@ static void test_addr4 (const char *ip4_addr, bool use_ip2loc)
 
 static void test_addr6 (const char *ip6_addr, bool use_ip2loc)
 {
-  struct addrinfo *ai = resolve_addr_or_name (ip6_addr, AF_INET6);
+  ADDRINFOA *ai = resolve_addr_or_name (ip6_addr, AF_INET6);
 
   if (ai)
   {
-    const struct sockaddr_in6 *sa = (struct sockaddr_in6*) ai->ai_addr;
+    const SOCKADDR_IN6 *sa = (SOCKADDR_IN6*) ai->ai_addr;
 
     test_addr_common (ip6_addr, NULL, &sa->sin6_addr, use_ip2loc);
     freeaddrinfo (ai);
@@ -2019,7 +2014,7 @@ unsigned int static rand_range (unsigned int min, unsigned int max)
 /**
  * Generates a random IPv4/6 address.
  */
-static void make_random_addr (struct in_addr *addr4, struct in6_addr *addr6)
+static void make_random_addr (IN_ADDR *addr4, IN6_ADDR *addr6)
 {
   int i;
 
@@ -2089,8 +2084,8 @@ static void rand_test_addr4 (int loops, bool use_ip2loc)
 
   for (i = 0; i < loops; i++)
   {
-    struct in_addr addr;
-    char   addr_buf [MAX_IP4_SZ+1];
+    IN_ADDR addr;
+    char    addr_buf [MAX_IP4_SZ+1];
 
     make_random_addr (&addr, NULL);
     INET_addr_ntop (AF_INET, &addr, addr_buf, sizeof(addr_buf), NULL);
@@ -2110,8 +2105,8 @@ static void rand_test_addr6 (int loops, bool use_ip2loc)
 
   for (i = 0; i < loops; i++)
   {
-    struct in6_addr addr;
-    char   addr_buf [MAX_IP6_SZ+1];
+    IN6_ADDR addr;
+    char     addr_buf [MAX_IP6_SZ+1];
 
     make_random_addr (NULL, &addr);
     INET_addr_ntop (AF_INET6, &addr, addr_buf, sizeof(addr_buf), NULL);

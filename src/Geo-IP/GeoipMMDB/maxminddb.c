@@ -1,9 +1,9 @@
-#if HAVE_CONFIG_H
 #include <config.h>
-#endif
+
 #include "data-pool.h"
 #include "maxminddb.h"
 #include "maxminddb-compat-util.h"
+
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -28,7 +28,7 @@
   #include <unistd.h>
 #endif
 
-#define MMDB_DATA_SECTION_SEPARATOR (16)
+#define MMDB_DATA_SECTION_SEPARATOR  (16)
 #define MAXIMUM_DATA_STRUCTURE_DEPTH (512)
 
 static int debug_level = 0;
@@ -116,14 +116,15 @@ void MMDB_set_debug (int level)
 
 /* None of the values we check on the lhs are bigger than uint32_t, so on
  * platforms where SIZE_MAX is a 64-bit integer, this would be a no-op, and it
- * makes the compiler complain if we do the check anyway. */
+ * makes the compiler complain if we do the check anyway.
+ */
 #if SIZE_MAX == UINT32_MAX
-#define MAYBE_CHECK_SIZE_OVERFLOW(lhs, rhs, error) \
-    if ((lhs) > (rhs)) {                           \
-        return error;                              \
-    }
+  #define MAYBE_CHECK_SIZE_OVERFLOW(lhs, rhs, error) \
+      if ((lhs) > (rhs)) {                           \
+          return error;                              \
+      }
 #else
-#define MAYBE_CHECK_SIZE_OVERFLOW(...)
+  #define MAYBE_CHECK_SIZE_OVERFLOW(...)
 #endif
 
 typedef struct record_info_s {

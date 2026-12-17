@@ -1819,7 +1819,7 @@ int XZ_decompress (const char *from_file, const char *to_file)
 
 #define ADD_VALUE(v)  { v, #v }
 
-static const struct search_list xz_errors[] = {
+static const search_list xz_errors[] = {
                     ADD_VALUE (SZ_OK),
                     ADD_VALUE (SZ_ERROR_DATA),
                     ADD_VALUE (SZ_ERROR_MEM),

@@ -25,7 +25,7 @@
           if (g_cfg.trace_overlap >= 1 &&               \
               g_cfg.trace_level >= g_cfg.trace_overlap) \
           {                                             \
-            C_indent (g_cfg.trace_indent+2);            \
+            C_indent (g_cfg.trace_indent + 2);          \
             C_printf ("overlap.c(%u): " fmt, __LINE__,  \
                       ## __VA_ARGS__);                  \
           }                                             \
@@ -35,34 +35,39 @@ func_WSAGetOverlappedResult  p_WSAGetOverlappedResult = NULL;
 
 static char ov_trace_buf [200];
 
-/** \struct overlapped
+/**
+ * Defined in <winuser.h>.
+ */
+#undef WS_OVERLAPPED
+
+/** \typedef WS_OVERLAPPED
  *
- * Structure for remembering a socket and an overlapped structure.
+ * Structure for remembering a socket and an `WSAOVERLAPPED` structure.
  * Used in overlapped send and receive to update the recv
  * and transmit counters in `WSAGetOverlappedResult()`.
  */
-struct overlapped {
-       /**
-        * \li `true:`  this is an overlapped `WSARecv()` or `WSARecvFrom()`.
-        * \li `false:` this an overlapped `WSASend()` or `WSASendTo()`.
-        */
-       bool is_recv;
+typedef struct overlapped {
+        /**
+         * \li `true:`  this is an overlapped `WSARecv()` or `WSARecvFrom()`.
+         * \li `false:` this an overlapped `WSASend()` or `WSASendTo()`.
+         */
+        bool is_recv;
 
-       /**
-        * Max number of bytes expected in `WSARecv()` / `WSARecvFrom()` or <br>
-        * number of bytes given in `WSASend()` or `WSASendTo()`.
-        */
-       DWORD bytes;
+        /**
+         * Max number of bytes expected in `WSARecv()` / `WSARecvFrom()` or <br>
+         * number of bytes given in `WSASend()` or `WSASendTo()`.
+         */
+        DWORD bytes;
 
-       /**
-        * The socket, event and overlapped pointer the call was issued with.
-        */
-       SOCKET         sock;
-       WSAEVENT       event;
-       WSAOVERLAPPED *ov;
-     };
+        /**
+         * The socket, event and overlapped pointer the call was issued with.
+         */
+        SOCKET         sock;
+        WSAEVENT       event;
+        WSAOVERLAPPED *ov;
+      } WS_OVERLAPPED;
 
-static smartlist_t *ov_list;       /**< The dynamic list of `struct overlapped` */
+static smartlist_t *ov_list;       /**< The dynamic list of `WS_OVERLAPPED` */
 static DWORD        num_overlaps;  /**< Number of overlapped operations pending */
 
 /**
@@ -72,8 +77,8 @@ static DWORD        num_overlaps;  /**< Number of overlapped operations pending 
  */
 void overlap_exit (void)
 {
-  struct overlapped *ov;
-  int    i, max;
+  WS_OVERLAPPED *ov;
+  int  i, max;
 
   if (!ov_list)
      return;
@@ -114,7 +119,7 @@ void overlap_init (void)
  * \li if `i == -1`, trace all elements in the list.
  * \li if `i != -1`, trace the element with index `i`.
  */
-static void overlap_trace (int i, const struct overlapped *ov)
+static void overlap_trace (int i, const WS_OVERLAPPED *ov)
 {
   if (i == -1)
   {
@@ -136,16 +141,16 @@ static void overlap_trace (int i, const struct overlapped *ov)
  * Remember an overlapped operation for `overlap_recall()`.
  *
  * \param[in] s          The socket for this overlapped operation.
- * \param[in] o          The overlapped structure itself.
+ * \param[in] o          The `WSAOVERLAPPED` structure itself.
  * \param[in] num_bytes  The number of bytes in the array of `WSABUF` structure the operlapping function was called with.
  * \param[in] is_recv    true: We were called from `WSARecv()` or `WSARecvFrom()`.
  *                       false: We were called from `WSASend()` or `WSASendTo()`.
  */
 void overlap_store (SOCKET s, WSAOVERLAPPED *o, DWORD num_bytes, bool is_recv)
 {
-  struct overlapped *ov = NULL;
-  int    i, max = smartlist_len (ov_list);
-  bool   modify = false;
+  WS_OVERLAPPED *ov = NULL;
+  int            i, max = smartlist_len (ov_list);
+  bool           modify = false;
 
   TRACE ("o: 0x%p,  event: 0x%p, sock: %u\n",
          o, o ? o->hEvent : NULL, SOCKET_CAST(s));
@@ -186,7 +191,7 @@ void overlap_recall_all (const WSAEVENT *event)
 
   for (i = 0; i < smartlist_len(ov_list); i++)
   {
-    const struct overlapped *ov = smartlist_get (ov_list, i);
+    const WS_OVERLAPPED *ov = smartlist_get (ov_list, i);
     DWORD bytes = 0;
     bool  rc    = false;
 
@@ -207,12 +212,12 @@ void overlap_recall_all (const WSAEVENT *event)
        TRACE ("ov_list[%d]: event: 0x%p, is_recv: %d, rc: %d, got %lu bytes.\n",
               i, ov->event, ov->is_recv, rc, bytes);
     else
-      TRACE ("ov_list[%d]: is_recv: %d, was recalled.\n", i, ov->is_recv);
+       TRACE ("ov_list[%d]: is_recv: %d, was recalled.\n", i, ov->is_recv);
   }
 }
 
 /**
- * Match the socket `s` and overlapped pointer `o` against a previous overlapped
+ * Match the socket `s` and `WSAOVERLAPPED *o` pointer against a previous overlapped
  * `WSARecvXX()` / `WSASendXX()` call.
  *
  * And do update the `g_data.counts.recv_bytes`
@@ -224,7 +229,7 @@ void overlap_recall (SOCKET s, const WSAOVERLAPPED *o, DWORD bytes)
 
   for (i = 0; i < max; i++)
   {
-    struct overlapped *ov = smartlist_get (ov_list, i);
+    WS_OVERLAPPED *ov = smartlist_get (ov_list, i);
 
     overlap_trace (i, ov);
 
@@ -263,7 +268,7 @@ void overlap_remove (SOCKET s)
   max = smartlist_len (ov_list);
   for (i = 0; i < max; i++)
   {
-    struct overlapped *ov = smartlist_get (ov_list, i);
+    WS_OVERLAPPED *ov = smartlist_get (ov_list, i);
 
     if (ov->sock != s)
        continue;
@@ -313,7 +318,7 @@ bool overlap_transferred (SOCKET s, const WSAOVERLAPPED *ov, DWORD *transferred)
   {
     snprintf (ov_trace_buf, sizeof(ov_trace_buf),
               "%*soverlap.c(%u): rc: %d, sock: %u, ov: 0x%p, transferred: %lu, err: %s, completed: %d\n",
-              g_cfg.trace_indent+2, "", __LINE__, rc, (unsigned int)s, ov, *transferred,
+              g_cfg.trace_indent + 2, "", __LINE__, rc, (unsigned int)s, ov, *transferred,
               err_buf, completed);
   }
   return (rc && completed);

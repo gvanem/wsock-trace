@@ -34,45 +34,37 @@
 #endif
 
 /**
- * \def DEF_FUNC
- *
- * Handy macro to both define and declare the function-pointers for `WinInet.dll`.
- */
-#define DEF_FUNC(ret, f, args)  typedef ret (WINAPI *func_##f) args; \
-                                static func_##f p_##f = NULL
-
-/**
  * Download a single file using the WinInet API.
  * Load `WinInet.dll` dynamically.
  */
-DEF_FUNC (HINTERNET, InternetOpenA, (const char *user_agent,
-                                     DWORD       access_type,
-                                     const char *proxy_name,
-                                     const char *proxy_bypass,
-                                     DWORD       flags));
+DEF_WIN_FUNC (HINTERNET, InternetOpenA, (const char *user_agent,
+                                         DWORD       access_type,
+                                         const char *proxy_name,
+                                         const char *proxy_bypass,
+                                         DWORD       flags));
 
-DEF_FUNC (HINTERNET, InternetOpenUrlA, (HINTERNET   hnd,
-                                        const char *url,
-                                        const char *headers,
-                                        DWORD       headers_len,
-                                        DWORD       flags,
-                                        DWORD_PTR   context));
+DEF_WIN_FUNC (HINTERNET, InternetOpenUrlA, (HINTERNET   hnd,
+                                            const char *url,
+                                            const char *headers,
+                                            DWORD       headers_len,
+                                            DWORD       flags,
+                                            DWORD_PTR   context));
 
-DEF_FUNC (BOOL, InternetGetLastResponseInfoA, (DWORD *err_code,
-                                               char  *err_buff,
-                                               DWORD *err_buff_len));
+DEF_WIN_FUNC (BOOL, InternetGetLastResponseInfoA, (DWORD *err_code,
+                                                   char  *err_buff,
+                                                   DWORD *err_buff_len));
 
-DEF_FUNC (BOOL, InternetReadFile, (HINTERNET hnd,
-                                   void     *buffer,
-                                   DWORD     num_bytes_to_read,
-                                   DWORD    *num_bytes_read));
+DEF_WIN_FUNC (BOOL, InternetReadFile, (HINTERNET hnd,
+                                       void     *buffer,
+                                       DWORD     num_bytes_to_read,
+                                       DWORD    *num_bytes_read));
 
-DEF_FUNC (BOOL, InternetReadFileExA, (HINTERNET          hnd,
-                                      INTERNET_BUFFERSA *buf_out,
-                                      DWORD              flags,
-                                      DWORD_PTR          context));
+DEF_WIN_FUNC (BOOL, InternetReadFileExA, (HINTERNET          hnd,
+                                          INTERNET_BUFFERSA *buf_out,
+                                          DWORD              flags,
+                                          DWORD_PTR          context));
 
-DEF_FUNC (BOOL, InternetCloseHandle, (HINTERNET handle));
+DEF_WIN_FUNC (BOOL, InternetCloseHandle, (HINTERNET handle));
 
 /*
  * Just for reference:
@@ -82,13 +74,13 @@ DEF_FUNC (BOOL, InternetCloseHandle, (HINTERNET handle));
  *                                                       void     *status_info,
  *                                                       DWORD     status_info_len);
  */
-DEF_FUNC (INTERNET_STATUS_CALLBACK, InternetSetStatusCallback,
-                                     (HINTERNET                hnd,
-                                      INTERNET_STATUS_CALLBACK callback));
+DEF_WIN_FUNC (INTERNET_STATUS_CALLBACK, InternetSetStatusCallback,
+                                        (HINTERNET                hnd,
+                                         INTERNET_STATUS_CALLBACK callback));
 
 #define ADD_VALUE(func)  { 0, NULL, "wininet.dll", #func, (void**) &p_##func }
 
-static struct LoadTable wininet_funcs[] = {
+static LoadTable wininet_funcs[] = {
                         ADD_VALUE (InternetOpenA),
                         ADD_VALUE (InternetOpenUrlA),
                         ADD_VALUE (InternetGetLastResponseInfoA),
@@ -162,7 +154,7 @@ static bool check_quit (void)
 #undef  ADD_VALUE
 #define ADD_VALUE(x)   { INTERNET_STATUS_ ##x, "INTERNET_STATUS_" #x }
 
-static const struct search_list internet_status_list[] = {
+static const search_list internet_status_list[] = {
                     ADD_VALUE (RESOLVING_NAME),
                     ADD_VALUE (NAME_RESOLVED),
                     ADD_VALUE (CONNECTING_TO_SERVER),
@@ -208,7 +200,7 @@ typedef struct download_context {
         DWORD                     async_flags;
         INTERNET_BUFFERSA         inet_buf;
         INTERNET_STATUS_CALLBACK  callback;
-      } download_context;
+      } DOWNLOAD_CONTEXT;
 
 /**
  * The WinInet callback called from `download_async_loop()`.
@@ -228,7 +220,7 @@ static void CALLBACK download_callback (HINTERNET hnd,
                                         void     *status_info,
                                         DWORD     status_info_len)
 {
-  download_context *ctx = (download_context*) _ctx;
+  DOWNLOAD_CONTEXT *ctx = (DOWNLOAD_CONTEXT*) _ctx;
   const char       *status_name = list_lookup_name (status, internet_status_list, DIM(internet_status_list));
 
   TRACE (1, "%sstatus: %s (%lu, %lu).\n", get_timestamp(), status_name, (unsigned long)status, (unsigned long)status_info_len);
@@ -276,7 +268,7 @@ static void CALLBACK download_callback (HINTERNET hnd,
   }
 }
 
-static bool download_init (download_context *ctx)
+static bool download_init (DOWNLOAD_CONTEXT *ctx)
 {
   DWORD       access_type  = INTERNET_OPEN_TYPE_DIRECT;
   DWORD       error, url_flags;
@@ -357,7 +349,7 @@ static bool download_init (download_context *ctx)
   return (true);
 }
 
-static DWORD download_exit (download_context *ctx)
+static DWORD download_exit (DOWNLOAD_CONTEXT *ctx)
 {
   TRACE (1, "download_exit (%s) -> bytes_written: %lu\n",
          ctx->file_name, ctx->bytes_written);
@@ -385,7 +377,7 @@ static DWORD download_exit (download_context *ctx)
 /**
  * Download a file using `WinInet.dll` in synchronous mode.
  */
-static DWORD WINAPI download_sync_loop (download_context *ctx)
+static DWORD WINAPI download_sync_loop (DOWNLOAD_CONTEXT *ctx)
 {
   if (ctx->threaded_mode)
      TRACE (1, "Threaded: entering download_sync_loop().\n");
@@ -410,7 +402,7 @@ static DWORD WINAPI download_sync_loop (download_context *ctx)
  * Download a file using `WinInet.dll` in asynchronous mode.
  * In the same thread or in a separate thread if called from `download_threaded()`.
  */
-static DWORD WINAPI download_async_loop (download_context *ctx)
+static DWORD WINAPI download_async_loop (DOWNLOAD_CONTEXT *ctx)
 {
   if (ctx->threaded_mode)
      TRACE (1, "Threaded: entering download_async_loop().\n");
@@ -462,7 +454,7 @@ static DWORD WINAPI download_async_loop (download_context *ctx)
 /**
  * Download a file using `WinInet.dll` in synchronous or asynchronous mode.
  */
-static void download_threaded (download_context *ctx)
+static void download_threaded (DOWNLOAD_CONTEXT *ctx)
 {
   bool   t_timedout = false;
   DWORD  t_id;
@@ -497,7 +489,7 @@ static void download_threaded (download_context *ctx)
  */
 DWORD INET_util_download_file (const char *file, const char *url)
 {
-  download_context ctx;
+  DOWNLOAD_CONTEXT ctx;
   bool use_threaded = false;
   bool use_async    = false;   /* 'download_async_loop()' works unreliably */
 
@@ -563,12 +555,12 @@ int INET_util_touch_file (const char *file)
  *
  * Modified from <mstcpip.h> since not all targets or SDKs contain these:
  */
-int IN6_IS_ADDR_6TO4 (const struct in6_addr *a)
+int IN6_IS_ADDR_6TO4 (const IN6_ADDR *a)
 {
   return (a->s6_words[0] == 0x0220); /* == IN6ADDR_6TO4PREFIX_INIT swapped */
 }
 
-int IN6_IS_ADDR_ISATAP (const struct in6_addr *a)
+int IN6_IS_ADDR_ISATAP (const IN6_ADDR *a)
 {
   return ((a->s6_words[4] & 0xFFFD) == 0) && (a->s6_words[5] == 0xFE5E);
 }
@@ -583,7 +575,7 @@ int IN6_IS_ADDR_ISATAP (const struct in6_addr *a)
  *
  * return 1 if the `ip4` / `ip6` address is `0.0.0.0` or `0::`.
  */
-int INET_util_addr_is_zero (const struct in_addr *ip4, const struct in6_addr *ip6)
+int INET_util_addr_is_zero (const IN_ADDR *ip4, const IN6_ADDR *ip6)
 {
   if (ip4)
   {
@@ -603,7 +595,7 @@ int INET_util_addr_is_zero (const struct in_addr *ip4, const struct in6_addr *ip
  * returns 1 if the `ip4` / `ip6` address is a multicast address.
  * returns 0 if not
  */
-int INET_util_addr_is_multicast (const struct in_addr *ip4, const struct in6_addr *ip6)
+int INET_util_addr_is_multicast (const IN_ADDR *ip4, const IN6_ADDR *ip6)
 {
   if (ip4)
   {
@@ -627,7 +619,7 @@ int INET_util_addr_is_multicast (const struct in_addr *ip4, const struct in6_add
  * Check if an IPv4 or IPv6 address is "special".
  * If it is return 1. And optionally return a remark describing why.
  */
-int INET_util_addr_is_special (const struct in_addr *ip4, const struct in6_addr *ip6, const char **remark)
+int INET_util_addr_is_special (const IN_ADDR *ip4, const IN6_ADDR *ip6, const char **remark)
 {
   if (remark)
      *remark = NULL;
@@ -744,7 +736,7 @@ int INET_util_addr_is_special (const struct in_addr *ip4, const struct in6_addr 
  * Returns 1 if the `ip4` / `ip6` address is a Global Unicast
  * returns 0 if not
  */
-int INET_util_addr_is_global (const struct in_addr *ip4, const struct in6_addr *ip6)
+int INET_util_addr_is_global (const IN_ADDR *ip4, const IN6_ADDR *ip6)
 {
    if (ip4)
    {
@@ -792,7 +784,7 @@ int INET_util_addr_is_global (const struct in_addr *ip4, const struct in6_addr *
 /**
  * Return an IP-number as a string.
  */
-const char *INET_util_get_ip_num (const struct in_addr *ip4, const struct in6_addr *ip6)
+const char *INET_util_get_ip_num (const IN_ADDR *ip4, const IN6_ADDR *ip6)
 {
   static char buf [4*sizeof("65535")+1];
   const u_long *dword;
@@ -835,7 +827,7 @@ int INET_util_network_len32 (DWORD hi, DWORD lo)
  *
  * Currently not used.
  */
-int INET_util_network_len128 (const struct in6_addr *a, const struct in6_addr *b)
+int INET_util_network_len128 (const IN6_ADDR *a, const IN6_ADDR *b)
 {
   int  i, j, bits = 0;
   BYTE v;
@@ -855,7 +847,7 @@ quit:
  * The `bits` is the suffix from a CIDR notation: "prefix/suffix".
  * Taken from libnet.
  */
-void INET_util_get_mask4 (struct in_addr *out, int bits)
+void INET_util_get_mask4 (IN_ADDR *out, int bits)
 {
   *(DWORD*)out = bits ? swap32 (~0UL << (DWORD)(32 - bits)) : 0;
 }
@@ -864,7 +856,7 @@ void INET_util_get_mask4 (struct in_addr *out, int bits)
  * Taken from libdnet's `addr_btom()` and modified: \n
  *   https://github.com/nmap/nmap/blob/master/libdnet-stripped/src/addr.c?L441#L441-L470
  */
-void INET_util_get_mask6 (struct in6_addr *out, int bits)
+void INET_util_get_mask6 (IN6_ADDR *out, int bits)
 {
   char *p = (char*) out;
   int   host, net = bits / 8;
@@ -888,7 +880,7 @@ void INET_util_get_mask6 (struct in6_addr *out, int bits)
  * Should return the same as `INET_addr_ntop6()` without
  * the `::` shorthanding.
  */
-const char *INET_util_in6_mask_str (const struct in6_addr *mask)
+const char *INET_util_in6_mask_str (const IN6_ADDR *mask)
 {
   static char buf [2*IN6ADDRSZ+1];
   char  *p = buf;
@@ -909,20 +901,23 @@ const char *INET_util_in6_mask_str (const struct in6_addr *mask)
  * Convert a string like '213.199.179.0-213.199.179.255' to CIDR notation '213.199.179/24'.
  *
  * \param[in]  str       The string to convert to CIDR form.
- * \param[out] ip4       The resulting `struct in_addr`.
+ * \param[out] ip4       The resulting `IN_ADDR`.
  * \param[out] cidr_len  The resulting length of the CIDR network mask.
  *                       This is 0 if `str` is not on a `IPa-IPb` form.
  * \retval true if `str` is valid.
  */
-bool INET_util_get_CIDR_from_IPv4_string (const char *str, struct in_addr *ip4, int *cidr_len)
+bool INET_util_get_CIDR_from_IPv4_string (const char *str, IN_ADDR *ip4, int *cidr_len)
 {
-  struct in_addr a4_low, a4_high;
-  char  *copy, *dash;
-  size_t sz;
+  IN_ADDR a4_low, a4_high;
+  char   *copy, *dash;
 
-  sz = strlen(str) + 1;
+#if 0
+  size_t  sz = strlen(str) + 1;
   copy = alloca (sz);
   memcpy (copy, str, sz);
+#else
+  copy = strdupa (str);
+#endif
 
   /* For now, use these values
    */
@@ -961,19 +956,22 @@ bool INET_util_get_CIDR_from_IPv4_string (const char *str, struct in_addr *ip4, 
  * Simplified version of the IPv4 version.
  *
  * \param[in]  str       The string to convert to CIDR form.
- * \param[out] ip6       The resulting `struct in6_addr`.
+ * \param[out] ip6       The resulting `IN6_ADDR`.
  * \param[out] cidr_len  The resulting length of the CIDR network mask.
  * \retval     true if `str` is valid.
  */
-bool INET_util_get_CIDR_from_IPv6_string (const char *str, struct in6_addr *ip6, int *cidr_len)
+bool INET_util_get_CIDR_from_IPv6_string (const char *str, IN6_ADDR *ip6, int *cidr_len)
 {
-  struct in6_addr a6;
-  char  *copy, *dash;
-  size_t sz;
+  IN6_ADDR a6;
+  char    *copy, *dash;
 
-  sz = strlen(str) + 1;
+#if 0
+  size_t  sz = strlen (str) + 1;
   copy = alloca (sz);
   memcpy (copy, str, sz);
+#else
+  copy = strdupa (str);
+#endif
 
   /* For now, use these values
    */
@@ -1006,7 +1004,7 @@ bool INET_util_get_CIDR_from_IPv6_string (const char *str, struct in6_addr *ip6,
  * \retval  1  if `addr1` is above the range of `addr2`.
  * \retval -1  if `addr1` is below the range of `addr2`.
  */
-int INET_util_range4cmp (const struct in_addr *addr1, const struct in_addr *addr2, int prefix_len)
+int INET_util_range4cmp (const IN_ADDR *addr1, const IN_ADDR *addr2, int prefix_len)
 {
   DWORD mask, start_ip, end_ip;
 
@@ -1036,7 +1034,7 @@ int INET_util_range4cmp (const struct in_addr *addr1, const struct in_addr *addr
  * \retval  1  if `addr1` is above the range of `addr2`.
  * \retval -1  if `addr1` is below the range of `addr2`.
  */
-int INET_util_range6cmp (const struct in6_addr *addr1, const struct in6_addr *addr2, int prefix_len)
+int INET_util_range6cmp (const IN6_ADDR *addr1, const IN6_ADDR *addr2, int prefix_len)
 {
   BYTE bytes = prefix_len / 8;
   BYTE bits  = prefix_len % 8;
@@ -1062,14 +1060,14 @@ static const char *line_fmt = "%3d %-*s %-*s %-*s %-*s %s\n";
 
 static void test_mask (int family, int start_ip_width, int ip_width, int cidr_width)
 {
-  struct in_addr  network4;
-  struct in6_addr network6;
-  int             i, bit;
-  int             max_bits = (family == AF_INET6 ? 128 : 32);
-  uint64          total_ips = U64_SUFFIX(0);
-  const char     *total_str;
-  char            network_str [MAX_IP6_SZ+1];
-  bool            lshift_prob = false;
+  IN_ADDR      network4;
+  IN6_ADDR     network6;
+  int          i, bit;
+  int          max_bits = (family == AF_INET6 ? 128 : 32);
+  uint64       total_ips = U64_SUFFIX(0);
+  const char  *total_str;
+  char         network_str [MAX_IP6_SZ+1];
+  bool         lshift_prob = false;
 
 #if defined(__GNUC__)
   /**
@@ -1123,7 +1121,7 @@ static void test_mask (int family, int start_ip_width, int ip_width, int cidr_wi
 
     if (family == AF_INET6)
     {
-      struct in6_addr mask, start_ip, end_ip;
+      IN6_ADDR mask, start_ip, end_ip;
 
       INET_util_get_mask6 (&mask, bit);
 
@@ -1146,7 +1144,7 @@ static void test_mask (int family, int start_ip_width, int ip_width, int cidr_wi
     }
     else
     {
-      struct in_addr mask, start_ip, end_ip;
+      IN_ADDR mask, start_ip, end_ip;
 
       INET_util_get_mask4 (&mask, bit);
 

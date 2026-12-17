@@ -28,15 +28,15 @@
   #define TRACE CSV_TRACE
 #endif
 
-static int  CSV_cfile_open (struct CSV_context *ctx);
-static void CSV_cfile_close (struct CSV_context *ctx);
+static int  CSV_cfile_open (CSV_context *ctx);
+static void CSV_cfile_close (CSV_context *ctx);
 
 /**
  * A simple state-machine for parsing CSV records.
  *
  * The parser starts in this state.
  */
-static void state_normal (struct CSV_context *ctx)
+static void state_normal (CSV_context *ctx)
 {
   if (ctx->c_in == ctx->delimiter)
   {
@@ -80,7 +80,7 @@ static void state_normal (struct CSV_context *ctx)
  * If the parser find a quote (`"`) in `state_normal()`, it enters this state
  * to find the end of the quote. Ignoring escaped quotes (i.e. a `\\"`).
  */
-static void state_quoted (struct CSV_context *ctx)
+static void state_quoted (CSV_context *ctx)
 {
   switch (ctx->c_in)
   {
@@ -111,7 +111,7 @@ static void state_quoted (struct CSV_context *ctx)
  * Look for an escaped quote. <br>
  * Go back to `state_quoted()` when found.
  */
-static void state_escaped (struct CSV_context *ctx)
+static void state_escaped (CSV_context *ctx)
 {
   switch (ctx->c_in)
   {
@@ -139,7 +139,7 @@ static void state_escaped (struct CSV_context *ctx)
  * Do nothing until a newline. <br>
  * Go back to `state_normal()` when found.
  */
-static void state_comment (struct CSV_context *ctx)
+static void state_comment (CSV_context *ctx)
 {
   switch (ctx->c_in)
   {
@@ -157,7 +157,7 @@ static void state_comment (struct CSV_context *ctx)
   }
 }
 
-static void state_illegal (struct CSV_context *ctx)
+static void state_illegal (CSV_context *ctx)
 {
   TRACE (2, "%s(): I did not expect this!\n", __FUNCTION__);
   ctx->state = STATE_EOF;
@@ -177,7 +177,7 @@ static const char *state_name (CSV_STATE state)
 /**
  * Read from `ctx->file` until end-of-field.
  */
-static const char *CSV_get_next_field (struct CSV_context *ctx)
+static const char *CSV_get_next_field (CSV_context *ctx)
 {
   char      *ret;
   CSV_STATE  new_state = STATE_ILLEGAL;
@@ -264,7 +264,7 @@ static const char *CSV_get_next_field (struct CSV_context *ctx)
  * \param[in]  ctx  the CSV context to work with.
  * \retval     the number of CSV-records that could be parsed.
  */
-static int CSV_parse_file (struct CSV_context *ctx)
+static int CSV_parse_file (CSV_context *ctx)
 {
   for (ctx->field_num = 0; ctx->field_num < ctx->num_fields; ctx->field_num++)
   {
@@ -320,7 +320,7 @@ quit:
  * \param[in]  ctx  the CSV context to work with.
  * \retval     0 on failure. 1 on success.
  */
-static int CSV_autodetect_num_fields (struct CSV_context *ctx)
+static int CSV_autodetect_num_fields (CSV_context *ctx)
 {
   unsigned    num_fields = 0;
   unsigned    line = 0;
@@ -382,7 +382,7 @@ static int CSV_autodetect_num_fields (struct CSV_context *ctx)
  * \param[in]  ctx  the CSV context to work with.
  * \retval     1 if the members are okay.
  */
-static int CSV_check_and_fill_ctx (struct CSV_context *ctx)
+static int CSV_check_and_fill_ctx (CSV_context *ctx)
 {
   int delim;
 
@@ -460,7 +460,7 @@ static int CSV_check_and_fill_ctx (struct CSV_context *ctx)
 /**
  * Open and parse a CSV-file.
  */
-unsigned CSV_open_and_parse_file (struct CSV_context *ctx)
+unsigned CSV_open_and_parse_file (CSV_context *ctx)
 {
   unsigned i;
 
@@ -502,7 +502,7 @@ unsigned CSV_open_and_parse_file (struct CSV_context *ctx)
  *
  * A do-nothing callback. Just trace the parsed record and fields.
  */
-static int csv_callback (struct CSV_context *ctx, const char *value)
+static int csv_callback (CSV_context *ctx, const char *value)
 {
   static unsigned rec_num = 0;
 
@@ -530,8 +530,8 @@ static int show_help (void)
 
 int csv_main (int argc, char **argv)
 {
-  struct CSV_context ctx;
-  int    ch, rc;
+  CSV_context ctx;
+  int         ch, rc;
 
   set_program_name (argv[0]);
   memset (&ctx, '\0', sizeof(ctx));
@@ -598,7 +598,7 @@ int csv_main (int argc, char **argv)
  *  #include "cvs-generated-test.h"
  *  ```
  */
-static int CSV_cfile_open (struct CSV_context *ctx)
+static int CSV_cfile_open (CSV_context *ctx)
 {
   CSV_cfile *h = &ctx->cfile;
 
@@ -617,7 +617,7 @@ static int CSV_cfile_open (struct CSV_context *ctx)
   return (1);
 }
 
-static void CSV_cfile_close (struct CSV_context *ctx)
+static void CSV_cfile_close (CSV_context *ctx)
 {
   CSV_cfile *h = &ctx->cfile;
   char      *p, *prefix, *fname;
@@ -762,7 +762,7 @@ static void CSV_cfile_close (struct CSV_context *ctx)
            "#if defined(CSV_TEST)\n"
            "static smartlist_t *csv_test_list = NULL;\n"
            "\n"
-           "static int csv_test_callback (struct CSV_context *ctx, const char *value)\n"
+           "static int csv_test_callback (CSV_context *ctx, const char *value)\n"
            "{\n"
            "  static struct _REC cb_rec;\n"
            "  struct _REC *copy;\n"
@@ -1040,13 +1040,13 @@ static void CSV_cfile_close (struct CSV_context *ctx)
 }
 
 #else
-static int CSV_cfile_open (struct CSV_context *ctx)
+static int CSV_cfile_open (CSV_context *ctx)
 {
   ARGSUSED (ctx);
   return (1);
 }
 
-static void CSV_cfile_close (struct CSV_context *ctx)
+static void CSV_cfile_close (CSV_context *ctx)
 {
   ARGSUSED (ctx);
 }

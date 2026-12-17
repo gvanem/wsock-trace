@@ -100,14 +100,14 @@ _PRAGMA (clang diagnostic ignored "-Wstrict-prototypes")
  * The default flags used to look up an database-entry for an IPv4/IPv6-address
  * with these members:
  *
- *  \li `struct ip2loc_entry::country_short`,
- *  \li `struct ip2loc_entry::country_long`,
- *  \li `struct ip2loc_entry::city`,
- *  \li `struct ip2loc_entry::region`.
+ *  \li `ip2loc_entry::country_short`,
+ *  \li `ip2loc_entry::country_long`,
+ *  \li `ip2loc_entry::city`,
+ *  \li `ip2loc_entry::region`.
  *
  * And optionally:
- *  \li `struct ip2loc_entry::latitude`.
- *  \li `struct ip2loc_entry::longitude`.
+ *  \li `ip2loc_entry::latitude`.
+ *  \li `ip2loc_entry::longitude`.
  *
  * if `g_cfg.GEOIP.show_position` or `g_cfg.GEOIP.show_map_url` is true.
  */
@@ -117,7 +117,7 @@ _PRAGMA (clang diagnostic ignored "-Wstrict-prototypes")
 #else
   /**
    * A bit faster to skip looking for the full country-name.
-   * The returned `struct ip2loc_entry::country_short` is instead passed to
+   * The returned `ip2loc_entry::country_short` is instead passed to
    * `geoip_get_long_name_by_A2()` to get the full country-name.
    */
   #define IP2LOC_FLAGS  (FLG_COUNTRY_SHORT | FLG_REGION | FLG_CITY)
@@ -156,16 +156,16 @@ typedef struct IP2Location {
       } IP2Location;
 
 typedef struct ipv_t {
-        uint32_t        ip_ver;
-        uint32_t        ipv4;
-        struct in6_addr ipv6;
+        uint32_t  ip_ver;
+        uint32_t  ipv4;
+        IN6_ADDR  ipv6;
       } ipv_t;
 
 /**
  * The global handle for all IP2Location access.
  * Returned from `open_file()`.
  */
-static struct IP2Location *ip2loc_handle;
+static IP2Location *ip2loc_handle;
 
 /**
  * Set to true in case `open_file()` found the .bin-file to be junk.
@@ -187,7 +187,7 @@ static uint8_t LATITUDE_POSITION[25]  = { 0, 0, 0, 0, 0, 5, 5, 0, 5, 5, 5, 5, 5,
 static uint8_t LONGITUDE_POSITION[25] = { 0, 0, 0, 0, 0, 6, 6, 0, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 };
 
 static void        IP2Location_initialize (IP2Location *loc);
-static void        IP2Location_read_ipv6_addr (IP2Location *loc, uint32_t position, struct in6_addr *addr);
+static void        IP2Location_read_ipv6_addr (IP2Location *loc, uint32_t position, IN6_ADDR *addr);
 static uint32_t    IP2Location_read32 (IP2Location *loc, uint32_t position);
 static uint8_t     IP2Location_read8 (IP2Location *loc, uint32_t position);
 static float       IP2Location_read_float (IP2Location *loc, uint32_t position);
@@ -202,10 +202,10 @@ static const char *IP2Location_api_version_str (void);
  */
 static IP2Location *open_file (const char *fname)
 {
-  struct IP2Location *loc = (struct IP2Location*) calloc (1, sizeof(*loc));
-  UINT   IPvX;
-  bool   is_IPv4_only, is_IPv6_only;
-  SYSTEMTIME st;
+  IP2Location *loc = (IP2Location*) calloc (1, sizeof(*loc));
+  UINT         IPvX;
+  bool         is_IPv4_only, is_IPv6_only;
+  SYSTEMTIME   st;
 
   if (!loc)
   {
@@ -406,7 +406,7 @@ static void IP2Location_initialize (IP2Location *loc)
 /**
  * Compare to IPv6 addresses
  */
-static int ipv6_compare (const struct in6_addr *addr1, const struct in6_addr *addr2)
+static int ipv6_compare (const IN6_ADDR *addr1, const IN6_ADDR *addr2)
 {
   int i, ret = 0;
 
@@ -455,7 +455,7 @@ static void IP2Location_read_str (IP2Location *loc, uint32_t position, char *ret
  * \note
  *  The `*out` record is empty on entry of this function.
  */
-static void IP2Location_read_record (IP2Location *loc, uint32_t rowaddr, uint32_t mode, struct ip2loc_entry *out)
+static void IP2Location_read_record (IP2Location *loc, uint32_t rowaddr, uint32_t mode, ip2loc_entry *out)
 {
   uint32_t val;
   uint8_t  dbtype = loc->db_type;
@@ -494,7 +494,7 @@ static void IP2Location_read_record (IP2Location *loc, uint32_t rowaddr, uint32_
 /**
  * Get record for a IPv4 from database
  */
-static bool IP2Location_get_ipv4_record (IP2Location *loc, uint32_t mode, ipv_t parsed_ipv, struct ip2loc_entry *out)
+static bool IP2Location_get_ipv4_record (IP2Location *loc, uint32_t mode, ipv_t parsed_ipv, ip2loc_entry *out)
 {
   uint32_t baseaddr  = loc->ipv4_db_addr;
   uint32_t dbcolumn  = loc->db_column;
@@ -547,7 +547,7 @@ static bool IP2Location_get_ipv4_record (IP2Location *loc, uint32_t mode, ipv_t 
 /**
  * Get record for a IPv6 from database
  */
-static bool IP2Location_get_ipv6_record (IP2Location *loc, uint32_t mode, ipv_t parsed_ipv, struct ip2loc_entry *out)
+static bool IP2Location_get_ipv6_record (IP2Location *loc, uint32_t mode, ipv_t parsed_ipv, ip2loc_entry *out)
 {
   uint32_t baseaddr  = loc->ipv6_db_addr;
   uint32_t dbcolumn  = loc->db_column;
@@ -555,7 +555,7 @@ static bool IP2Location_get_ipv6_record (IP2Location *loc, uint32_t mode, ipv_t 
   uint32_t low       = 0;
   uint32_t mid       = 0;
   uint32_t high      = loc->ipv6_db_count;
-  struct in6_addr ipfrom, ipto, ipno;
+  IN6_ADDR ipfrom, ipto, ipno;
 
   ipno = parsed_ipv.ipv6;
   num_6_loops = 0;
@@ -695,7 +695,7 @@ static int32_t IP2Location_DB_set_shared_memory (IP2Location *loc)
   return (0);
 }
 
-static void IP2Location_read_ipv6_addr (IP2Location *loc, uint32_t position, struct in6_addr *addr)
+static void IP2Location_read_ipv6_addr (IP2Location *loc, uint32_t position, IN6_ADDR *addr)
 {
   int i, j;
 
@@ -756,7 +756,7 @@ static float IP2Location_read_float (IP2Location *loc, uint32_t position)
  * This avoids the call to `inet_pton()` since the passed `addr`
  * should be a valid IPv4-address.
  */
-bool ip2loc_get_ipv4_entry (const struct in_addr *addr, struct ip2loc_entry *out)
+bool ip2loc_get_ipv4_entry (const IN_ADDR *addr, ip2loc_entry *out)
 {
   ipv_t parsed_ipv;
 
@@ -776,7 +776,7 @@ bool ip2loc_get_ipv4_entry (const struct in_addr *addr, struct ip2loc_entry *out
  * This avoids the call to `inet_pton()` since the passed
  * `addr` should be a valid IPv6-address.
  */
-bool ip2loc_get_ipv6_entry (const struct in6_addr *addr, struct ip2loc_entry *out)
+bool ip2loc_get_ipv6_entry (const IN6_ADDR *addr, ip2loc_entry *out)
 {
   ipv_t parsed_ipv;
 
@@ -796,7 +796,7 @@ bool ip2loc_get_ipv6_entry (const struct in6_addr *addr, struct ip2loc_entry *ou
      return (false);
 
   TRACE (3, "Record for IPv6-number %s; country_short: \"%.2s\", num_6_loops: %lu.\n",
-         INET_util_get_ip_num(NULL, (const struct in6_addr*)&parsed_ipv.ipv6),
+         INET_util_get_ip_num(NULL, (const IN6_ADDR*)&parsed_ipv.ipv6),
          out->country_short, num_6_loops);
   return (out->country_short[0] != '\0' && out->country_short[1] != '\0');
 }

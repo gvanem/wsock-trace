@@ -35,8 +35,8 @@
 #include "inet_addr.h"
 #include "init.h"
 
-struct config_table g_cfg;
-struct global_data  g_data;
+config_table g_cfg;
+global_data  g_data;
 
 /**
  * \typedef exclude
@@ -50,9 +50,9 @@ typedef struct exclude {
         char        *only_if_prog;  /**< But only if `EXCL_FUNCTION == only_if_prog` (optional) */
         uint64       num_excludes;  /**< Number of times this `name` was excluded */
         exclude_type which;         /**< A single `exclude_type` of the above `name` */
-      } exclude;
+      } EXCLUDE;
 
-/* Dynamic array of above exclude structure.
+/* Dynamic array of above `EXCLUDE` structure.
  */
 static smartlist_t *exclude_list = NULL;
 
@@ -358,7 +358,7 @@ bool exclude_list_get (const char *fmt, unsigned exclude_which)
   max = exclude_list ? smartlist_len (exclude_list) : 0;
   for (i = 0; i < max; i++)
   {
-    struct exclude *ex = smartlist_get (exclude_list, i);
+    EXCLUDE *ex = smartlist_get (exclude_list, i);
 
     len = strlen (ex->name);
     if ((ex->which & exclude_which) && !strnicmp(fmt, ex->name, len))
@@ -378,7 +378,7 @@ bool exclude_list_get (const char *fmt, unsigned exclude_which)
  */
 static void exclude_list_free_one (void *_ex)
 {
-  struct exclude *ex = (struct exclude*) _ex;
+  EXCLUDE *ex = (EXCLUDE*) _ex;
 
   free (ex->name);
   free (ex->only_if_prog);
@@ -401,7 +401,7 @@ bool exclude_list_free (void)
  */
 static bool _exclude_list_add (char *name, unsigned exclude_which)
 {
-  static const struct search_list exclude_flags[] = {
+  static const search_list exclude_flags[] = {
                     { EXCL_NONE,     "EXCL_NONE"     },
                     { EXCL_FUNCTION, "EXCL_FUNCTION" },
                     { EXCL_PROGRAM,  "EXCL_PROGRAM"  },
@@ -472,7 +472,7 @@ static bool _exclude_list_add (char *name, unsigned exclude_which)
 
   if (which != EXCL_NONE)
   {
-    struct exclude *ex;
+    EXCLUDE *ex;
 
     if (!exclude_list)
        exclude_list = smartlist_new();
@@ -1157,10 +1157,10 @@ static int parse_config_file (FILE *file)
 
 static void trace_report (void)
 {
-  const struct exclude *ex;
-  const char  *indent;
-  int          i, max;
-  size_t       len, max_len = 0, max_digits = 0;
+  const EXCLUDE *ex;
+  const char    *indent;
+  int            i, max;
+  size_t         len, max_len = 0, max_digits = 0;
 
   g_cfg.trace_report = false;
 
@@ -1440,6 +1440,7 @@ void wsock_trace_init (void)
 
   tzset();
   common_init();
+  cpu_init();
 
   mod = GetModuleHandle (NULL);
   GetCurrentDirectory (sizeof(g_data.curr_dir), g_data.curr_dir);
@@ -2066,9 +2067,7 @@ static void _gettimeofday (struct pcap_timeval *tv)
   FILETIME ft;
   uint64   tim;
 
-  if (p_GetSystemTimePreciseAsFileTime)
-       (*p_GetSystemTimePreciseAsFileTime) (&ft);
-  else GetSystemTimeAsFileTime (&ft);
+  cpu_GetSystemTimePreciseAsFileTime (&ft);
 
   tim = FILETIME_to_unix_epoch (&ft);
   tv->tv_sec  = (DWORD) (tim / 1000000L);

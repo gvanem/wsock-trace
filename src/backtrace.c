@@ -154,7 +154,7 @@ static void print_symbols (const smartlist_t *sl, bool print_all)
 
   for (i = 0; i < max; i++)
   {
-    const struct SymbolEntry *se = smartlist_get (sl, i);
+    const SymbolEntry *se = smartlist_get (sl, i);
     bool is_ours = (stricmp(se->module, g_module) == 0);
 
     if (print_all || is_ours)
@@ -219,12 +219,12 @@ static char *strdup2 (const char *s1, const char *s2)
 
 /**
  * smartlist_bsearch() helper: return -1, 1, or 0 based on comparison of
- * a 'struct SymbolEntry'.
+ * a 'SymbolEntry'.
  */
 static int compare_addr (const void *key, const void **member)
 {
-  const struct SymbolEntry *se = *member;
-  ULONG_PTR    addr = *(ULONG_PTR*) key;
+  const SymbolEntry *se = *member;
+  ULONG_PTR          addr = *(ULONG_PTR*) key;
 
   if (addr < se->addr)
      return (-1);
@@ -240,7 +240,7 @@ static int compare_addr (const void *key, const void **member)
 static char *search_symbols_list (ULONG_PTR addr)
 {
   static char buf [400];
-  const struct SymbolEntry *se = NULL;
+  const SymbolEntry *se = NULL;
   char *ret = "";
   char  mod [40] = { '\0' };
   char  displacement [20];
@@ -300,10 +300,10 @@ static int test_VM_ASSERT  = 0;
 static int test_inv_parameter_handler = 0;
 static int recursion_depth = 0;
 
-struct thread_arg {
-       unsigned line;
-       int      depth;
-     };
+typedef struct thread_arg {
+        unsigned line;
+        int      depth;
+      } THREAD_ARG;
 
 /*
  * gcc / clang-cl may optimize some of the 'foo_x()' function into one!
@@ -315,14 +315,15 @@ struct thread_arg {
 #elif defined(__GNUC__)
   #define OPT_OFF()   __attribute__((optimize("0")))
 #else
-  #define OPT_OFF()
+  #define OPT_OFF()   __pragma (optimize("", off)); \
+                      __pragma (check_stack(off));
 #endif
 
 #define FOO_FUNC(_this, _next)                                    \
         OPT_OFF()                                                 \
         DWORD WINAPI foo_##_this (void *a)                        \
         {                                                         \
-          struct thread_arg args = *(struct thread_arg*) a;       \
+          THREAD_ARG args = *(THREAD_ARG*) a;                     \
                                                                   \
           C_printf ("%s() called from line %u.\n",                \
                         __FUNCTION__, args.line);                 \
@@ -333,7 +334,7 @@ struct thread_arg {
 
 DWORD WINAPI foo_last (void *arg)
 {
-  struct thread_arg ta = *(struct thread_arg*) arg;
+  THREAD_ARG ta = *(THREAD_ARG*) arg;
   char  *rc;
   int    i, err;
 
@@ -388,7 +389,7 @@ FOO_FUNC (1, 2)
 
 DWORD WINAPI foo_first (void *arg)
 {
-  struct thread_arg ta = *(struct thread_arg*) arg;
+  THREAD_ARG ta = *(THREAD_ARG*) arg;
 
   C_printf ("%s() called from line %u.\n", __FUNCTION__, ta.line);
 
@@ -422,7 +423,7 @@ static int show_help (void)
 
 static void test_unwind_fooX (void)
 {
-  struct thread_arg ta;
+  THREAD_ARG ta;
 
   ta.depth = 0;
 

@@ -158,7 +158,7 @@ void load_ws2_funcs (void)
 {
 }
 
-const struct LoadTable *find_ws2_func_by_name (const char *func)
+const LoadTable *find_ws2_func_by_name (const char *func)
 {
   ARGSUSED (func);
   return (NULL);

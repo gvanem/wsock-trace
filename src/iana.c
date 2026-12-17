@@ -35,9 +35,9 @@ static unsigned     rec_illegal;
 
 static void iana_sort_lists (void);
 static void iana_load_and_parse (int family, const char *file, const char *cfg_setting);
-static int  iana_add_entry (const struct IANA_record *rec);
-static int  iana_CSV_add4 (struct CSV_context *ctx, const char *value);
-static int  iana_CSV_add6 (struct CSV_context *ctx, const char *value);
+static int  iana_add_entry (const IANA_record *rec);
+static int  iana_CSV_add4 (CSV_context *ctx, const char *value);
+static int  iana_CSV_add6 (CSV_context *ctx, const char *value);
 
 /**
  * The main init function for this module.
@@ -211,7 +211,7 @@ void iana_report (void)
  */
 static void iana_load_and_parse (int family, const char *file, const char *cfg_setting)
 {
-  struct CSV_context ctx;
+  CSV_context ctx;
 
   assert (family == AF_INET || family == AF_INET6);
 
@@ -264,9 +264,9 @@ static void iana_load_and_parse (int family, const char *file, const char *cfg_s
  * Note: The `rec.url` can be quoted and contain 2 URLs.
  *       We split this and ignore this 2nd URL.
  */
-static int iana_CSV_add4 (struct CSV_context *ctx, const char *value)
+static int iana_CSV_add4 (CSV_context *ctx, const char *value)
 {
-  static struct IANA_record rec = { -1 };
+  static IANA_record rec = { -1 };
   char  *space;
   int    rc = 1;
 
@@ -326,10 +326,10 @@ static int iana_CSV_add4 (struct CSV_context *ctx, const char *value)
  * Note: The `rec.url` can be quoted and contain 2 URLs.
  *       We split this and ignore this 2nd URL.
  */
-static int iana_CSV_add6 (struct CSV_context *ctx, const char *value)
+static int iana_CSV_add6 (CSV_context *ctx, const char *value)
 {
-  static struct IANA_record rec = { -1 };
-  static char   ip6_addr [MAX_IP6_SZ+1];
+  static IANA_record rec = { -1 };
+  static char        ip6_addr [MAX_IP6_SZ + 1];
   char  *space;
   int    rc = 1;
 
@@ -371,9 +371,9 @@ static int iana_CSV_add6 (struct CSV_context *ctx, const char *value)
 /**
  * Add an IANA record to the `iana_entries_ip4` ir `iana_entries_ip6` smart-list.
  */
-static int iana_add_entry (const struct IANA_record *rec)
+static int iana_add_entry (const IANA_record *rec)
 {
-  struct IANA_record *copy = malloc (sizeof(*copy));
+  IANA_record *copy = malloc (sizeof(*copy));
 
   if (!copy)
      return (0);
@@ -392,7 +392,7 @@ static int iana_add_entry (const struct IANA_record *rec)
 
 /**
  * `smartlist_sort()` helper for `iana_entries_ip4`:
- *   return -1, 1, or 0 based on comparison of two `struct IANA_record`.
+ *   return -1, 1, or 0 based on comparison of two `IANA_record`.
  *
  * Sort on network-number, mask and then finally status.
  */
@@ -400,8 +400,8 @@ static DWORD g_num_compares;
 
 static int compare_on_netnum_ip4 (const void **_a, const void **_b)
 {
-  const struct IANA_record *a = *_a;
-  const struct IANA_record *b = *_b;
+  const IANA_record *a = *_a;
+  const IANA_record *b = *_b;
 
   assert (a->family == AF_INET && b->family == AF_INET);
 
@@ -421,14 +421,14 @@ static int compare_on_netnum_ip4 (const void **_a, const void **_b)
 
 /**
  * `smartlist_sort()` helper for `iana_entries_ip6`:
- *   return -1, 1, or 0 based on comparison of two `struct IANA_record`.
+ *   return -1, 1, or 0 based on comparison of two `IANA_record`.
  *
  * Sort on network-number, mask and then finally status.
  */
 static int compare_on_netnum_ip6 (const void **_a, const void **_b)
 {
-  const struct IANA_record *a = *_a;
-  const struct IANA_record *b = *_b;
+  const IANA_record *a = *_a;
+  const IANA_record *b = *_b;
   int   rc;
 
   assert (a->family == AF_INET6 && b->family == AF_INET6);
@@ -454,8 +454,8 @@ static int compare_on_netnum_ip6 (const void **_a, const void **_b)
  */
 static int iana_compare_on_netnum_prefix_ip4 (const void *key, const void **member)
 {
-  const struct IANA_record *rec = *member;
-  const struct in_addr     *ip4 = key;
+  const IANA_record *rec = *member;
+  const IN_ADDR     *ip4 = key;
   char  ip4_buf [MAX_IP4_SZ+1];
   int   rc;
 
@@ -474,11 +474,11 @@ static int iana_compare_on_netnum_prefix_ip4 (const void *key, const void **memb
  */
 static int iana_compare_on_netnum_prefix_ip6 (const void *key, const void **member)
 {
-  const struct IANA_record *rec = *member;
-  const struct in6_addr    *ip6 = key;
-  struct in6_addr mask;
-  char  ip6_buf [MAX_IP6_SZ+1];
-  char  net6_buf[MAX_IP6_SZ+1];
+  const IANA_record *rec = *member;
+  const IN6_ADDR    *ip6 = key;
+  IN6_ADDR mask;
+  char  ip6_buf [MAX_IP6_SZ + 1];
+  char  net6_buf[MAX_IP6_SZ + 1];
   int   rc;
 
   g_num_compares++;
@@ -523,9 +523,9 @@ static void iana_sort_lists (void)
  * \param[in]     ip4      The address to search for.
  * \param[in,out] out_rec  The filled record if the address was found.
  */
-int iana_find_by_ip4_address (const struct in_addr *ip4, struct IANA_record *out_rec)
+int iana_find_by_ip4_address (const IN_ADDR *ip4, IANA_record *out_rec)
 {
-  const struct IANA_record *rec;
+  const IANA_record *rec;
 
   out_rec->family = -1;  /* Signal an invalid record */
   out_rec->rir_list = NULL;
@@ -556,9 +556,9 @@ _PRAGMA (clang diagnostic ignored  "-Wmissing-braces")
  * \param[in]     ip6      The address to search for.
  * \param[in,out] out_rec  The filled record if the address was found.
  */
-int iana_find_by_ip6_address (const struct in6_addr *ip6, struct IANA_record *out_rec)
+int iana_find_by_ip6_address (const IN6_ADDR *ip6, IANA_record *out_rec)
 {
-  const struct IANA_record *rec;
+  const IANA_record *rec;
 
   out_rec->family = -1;  /* Signal an invalid record */
   out_rec->rir_list = NULL;
@@ -568,7 +568,7 @@ int iana_find_by_ip6_address (const struct in6_addr *ip6, struct IANA_record *ou
 
   if (IN6_IS_ADDR_LOOPBACK(ip6))
   {
-    const struct in6_addr loop = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1 }; /* IN6ADDR_LOOPBACK_INIT */
+    const IN6_ADDR loop = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1 }; /* IN6ADDR_LOOPBACK_INIT */
 
     TRACE (2, "Returning fixed 'in6addr_loopback'.\n");
     out_rec->family = AF_INET6;
@@ -627,7 +627,7 @@ typedef struct TEST_ADDR {
 
 int iana_main (int argc, char **argv)
 {
-  struct IANA_record rec;
+  IANA_record rec;
   static const TEST_ADDR test_addr[] = {
              { AF_INET, { 224,   0,  0,  1 } },
              { AF_INET, { 181,  10, 20, 30 } },

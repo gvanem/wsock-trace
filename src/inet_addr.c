@@ -462,13 +462,13 @@ toolong:
  *  \li `127.0.0.1:1234` or
  *  \li `[aa:bb::ff]:1234`
  *
- * \param[in] sa   the `struct sockaddr *` to format a string from.
+ * \param[in] sa   the `SOCKADDR *` to format a string from.
  */
-char *INET_addr_sockaddr (const struct sockaddr *sa)
+char *INET_addr_sockaddr (const SOCKADDR *sa)
 {
-  const struct sockaddr_in  *sa4 = (const struct sockaddr_in*) sa;
-  const struct sockaddr_in6 *sa6 = (const struct sockaddr_in6*) sa;
-  const struct sockaddr_un  *su  = (const struct sockaddr_un*) sa;
+  const SOCKADDR_IN  *sa4 = (const SOCKADDR_IN*) sa;
+  const SOCKADDR_IN6 *sa6 = (const SOCKADDR_IN6*) sa;
+  const SOCKADDR_UN  *su  = (const SOCKADDR_UN*) sa;
   static char buf [MAX_IP6_SZ+MAX_PORT_SZ+3];
   char       *end;
 

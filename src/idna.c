@@ -30,48 +30,45 @@ static UINT         cur_cp = CP_ACP;
 static smartlist_t *cp_list;
 
 #if (USE_WINIDN)
-  #define DEF_FUNC(ret, f, args)  typedef ret (WINAPI *func_##f) args; \
-                                  static func_##f  p_##f = NULL
+  DEF_WIN_FUNC (int, IdnToAscii, (DWORD          flags,
+                                  const wchar_t *unicode_chars,
+                                  int            unicode_len,
+                                  wchar_t       *ASCII_chars,
+                                  int            ASCII_len));
 
-  DEF_FUNC (int, IdnToAscii, (DWORD          flags,
-                              const wchar_t *unicode_chars,
-                              int            unicode_len,
-                              wchar_t       *ASCII_chars,
-                              int            ASCII_len));
+  DEF_WIN_FUNC (int, IdnToUnicode, (DWORD          flags,
+                                    const wchar_t *ASCII_chars,
+                                    int            ASCII_len,
+                                    wchar_t       *unicode_chars,
+                                    int            unicode_len));
 
-  DEF_FUNC (int, IdnToUnicode, (DWORD          flags,
-                                const wchar_t *ASCII_chars,
-                                int            ASCII_len,
-                                wchar_t       *unicode_chars,
-                                int            unicode_len));
-
-  DEF_FUNC (int, IdnToNameprepUnicode, (DWORD   dwFlags,
-                                        const wchar_t *unicode_chars,
-                                        int            unicode_len,
-                                        wchar_t       *ASCII_chars,
-                                        int            ASCII_len));
+  DEF_WIN_FUNC (int, IdnToNameprepUnicode, (DWORD   dwFlags,
+                                            const wchar_t *unicode_chars,
+                                            int            unicode_len,
+                                            wchar_t       *ASCII_chars,
+                                            int            ASCII_len));
 
   #define ADD_VALUE(dll, func)  { 1, NULL, dll, #func, (void**)&p_##func }
 
-  static struct LoadTable dyn_funcs [] = {
-                ADD_VALUE ("normaliz.dll", IdnToAscii),
-                ADD_VALUE ("normaliz.dll", IdnToUnicode),
-                ADD_VALUE ("normaliz.dll", IdnToNameprepUnicode),
-                ADD_VALUE ("kernel32.dll", IdnToAscii),
-                ADD_VALUE ("kernel32.dll", IdnToUnicode),
-                ADD_VALUE ("kernel32.dll", IdnToNameprepUnicode),
-              };
+  static LoadTable dyn_funcs [] = {
+                   ADD_VALUE ("normaliz.dll", IdnToAscii),
+                   ADD_VALUE ("normaliz.dll", IdnToUnicode),
+                   ADD_VALUE ("normaliz.dll", IdnToNameprepUnicode),
+                   ADD_VALUE ("kernel32.dll", IdnToAscii),
+                   ADD_VALUE ("kernel32.dll", IdnToUnicode),
+                   ADD_VALUE ("kernel32.dll", IdnToNameprepUnicode),
+                 };
 #endif
 
 /**
- * \typedef code_page_info
+ * \typedef CODE_PAGE_INFO
  * Structure used in `get_cp_info()` and `EnumSystemCodePages()`.
  */
 typedef struct code_page_info {
         UINT  number;
         char  name [100];
         bool  valid;
-      } code_page_info;
+      } CODE_PAGE_INFO;
 
 /**
  * \enum punycode_status
@@ -190,7 +187,7 @@ static BOOL CALLBACK get_cp_info (LPTSTR cp_str)
 {
   UINT            cp = atoi (cp_str);
   CPINFOEX        cp_info_ex;
-  code_page_info *cp_info = calloc (1, sizeof(*cp_info));
+  CODE_PAGE_INFO *cp_info = calloc (1, sizeof(*cp_info));
 
   cp_info->number = cp;
   cp_info->valid  = IsValidCodePage (cp);
@@ -211,8 +208,8 @@ static BOOL CALLBACK get_cp_info (LPTSTR cp_str)
  */
 static int cp_compare (const void **_a, const void **_b)
 {
-  const code_page_info *a = *_a;
-  const code_page_info *b = *_b;
+  const CODE_PAGE_INFO *a = *_a;
+  const CODE_PAGE_INFO *b = *_b;
 
   return ((int)a->number - (int)b->number);
 }
@@ -222,7 +219,7 @@ static int cp_compare (const void **_a, const void **_b)
  */
 bool IDNA_CheckCodePage (UINT cp)
 {
-  code_page_info *cp_info;
+  CODE_PAGE_INFO *cp_info;
   bool            cp_found = false;
   int             i, max;
 
@@ -1046,7 +1043,7 @@ static void print_last_error (void)
 
 static int resolve_name (const char *name, int do_reverse)
 {
-  struct hostent *he;
+  HOSTENT *he;
   char   host [MAX_HOST_LEN];
   size_t len;
 
@@ -1077,16 +1074,16 @@ static int resolve_name (const char *name, int do_reverse)
 
   he = gethostbyname (host);
   if (he)
-       printf ("%s\n", inet_ntoa(*(struct in_addr*)he->h_addr));
+       printf ("%s\n", inet_ntoa(*(IN_ADDR*)he->h_addr));
   else printf ("failed (h_errno %d)\n", h_errno);
   return (0);
 }
 
-static int reverse_resolve (struct in_addr addr)
+static int reverse_resolve (IN_ADDR addr)
 {
-  struct hostent *he;
-  char   host [MAX_HOST_LEN];
-  size_t len;
+  HOSTENT *he;
+  char     host [MAX_HOST_LEN];
+  size_t   len;
 
   printf ("Reverse resolving %s... ", inet_ntoa(addr));
   fflush (stdout);
@@ -1124,7 +1121,7 @@ static void sock_init (void)
 
 static int do_test_IDNA (WORD cp, const char *host, int do_reverse)
 {
-  struct in_addr addr;
+  IN_ADDR addr;
 
   /* If 'host' is an IP-address, try to reverse resolve the address.
    * Unfortunately I've not found any ACE encoded hostname with a PTR record,

@@ -12,23 +12,81 @@
 #include <time.h>
 #include <windows.h>
 
-#define IN_CPU_C
-
 #include "common.h"
 #include "init.h"
 #include "cpu.h"
+
+/**
+ * Instead of including <NtDDK.h> and <Wdm.h> here, we define undocumented
+ * stuff needed for `NtQueryInformationThread()` and
+ * `CallNtPowerInformation()` here:
+ */
+typedef LONG NTSTATUS;
+
+#define STATUS_SUCCESS 0
+
+typedef enum _THREADINFOCLASS {
+              ThreadBasicInformation,
+              ThreadTimes,
+              ThreadPriority,
+              ThreadBasePriority,
+              ThreadAffinityMask,
+              ThreadImpersonationToken,
+              ThreadDescriptorTableEntry,
+              ThreadEnableAlignmentFaultFixup,
+              ThreadEventPair_Reusable,
+              ThreadQuerySetWin32StartAddress,
+              ThreadZeroTlsCell,
+              ThreadPerformanceCount,
+              ThreadAmILastThread,
+              ThreadIdealProcessor,
+              ThreadPriorityBoost,
+              ThreadSetTlsArrayAddress,
+              ThreadIsIoPending,
+              MaxThreadInfoClass
+            } THREADINFOCLASS;
+
+/* end <NTddk.h> stuff
+ */
+
+DEF_WIN_FUNC (BOOL, QueryThreadCycleTime,
+                    (HANDLE   thread_handle,
+                     ULONG64 *cycle_time));
+
+DEF_WIN_FUNC (NTSTATUS, NtQueryInformationThread,
+                        (HANDLE          thread_handle,
+                         THREADINFOCLASS thread_information_class,
+                         void           *thread_information,
+                         ULONG           thread_information_length,
+                         ULONG          *return_length));
+
+DEF_WIN_FUNC (NTSTATUS, NtQuerySystemInformation,
+                        (ULONG  system_information_class,
+                         void  *system_information,
+                         ULONG  system_information_length,
+                         ULONG *return_length));
+
+DEF_WIN_FUNC (void, GetSystemTimePreciseAsFileTime,  /* A Win 8+ function */
+                    (FILETIME *sys_time));
+
+DEF_WIN_FUNC (NTSTATUS, CallNtPowerInformation,
+                        (unsigned info_level,    /* An 'enum POWER_INFORMATION_LEVEL' */
+                         void    *input_buf,
+                         ULONG    input_buf_len,
+                         void    *output_buf,
+                         ULONG    output_buf_len));
 
 #define MAX_CPUS 256
 
 #define ADD_VALUE(opt,dll,func)   { opt, NULL, dll, #func, (void**)&p_##func }
 
-static struct LoadTable dyn_funcs [] = {
-                        ADD_VALUE (1, "kernel32.dll", QueryThreadCycleTime),
-                        ADD_VALUE (1, "kernel32.dll", GetSystemTimePreciseAsFileTime),
-                        ADD_VALUE (1, "ntdll.dll",    NtQueryInformationThread),
-                        ADD_VALUE (1, "ntdll.dll",    NtQuerySystemInformation),
-                        ADD_VALUE (1, "powrprof.dll", CallNtPowerInformation)
-                      };
+static LoadTable dyn_funcs [] = {
+                 ADD_VALUE (1, "kernel32.dll", QueryThreadCycleTime),
+                 ADD_VALUE (1, "kernel32.dll", GetSystemTimePreciseAsFileTime),
+                 ADD_VALUE (1, "ntdll.dll",    NtQueryInformationThread),
+                 ADD_VALUE (1, "ntdll.dll",    NtQuerySystemInformation),
+                 ADD_VALUE (1, "powrprof.dll", CallNtPowerInformation)
+               };
 
 typedef struct _PROCESSOR_POWER_INFORMATION {
         ULONG  Number;
@@ -50,10 +108,12 @@ static unsigned num_cpus = 0;
 void cpu_init (void)
 {
   SYSTEM_INFO sys_info;
+  static bool done = false;
 
-  if (num_cpus >= 1)
+  if (done || num_cpus >= 1)
      return;
 
+  done = true;
   memset (&sys_info, 0, sizeof(sys_info));
   GetNativeSystemInfo (&sys_info);
 
@@ -91,6 +151,15 @@ void cpu_init (void)
   }
   else
     TRACE (1, "CallNtPowerInformation() not present in \"powrprof.dll\".\n");
+}
+
+void cpu_GetSystemTimePreciseAsFileTime (FILETIME *ft)
+{
+  cpu_init();
+
+  if (p_GetSystemTimePreciseAsFileTime)
+      (*p_GetSystemTimePreciseAsFileTime) (ft);
+  else GetSystemTimeAsFileTime (ft);
 }
 
 /**

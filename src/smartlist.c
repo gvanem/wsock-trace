@@ -74,12 +74,12 @@ typedef struct smartlist_t {
    * Allocate and return an empty smartlist.
    * The Debug version.
    */
-  struct sm_list {
-         const void *sl;
-         const char *file;
-         unsigned    line;
-       };
-  static struct sm_list lists [20];
+  typedef struct sm_list {
+          const void *sl;
+          const char *file;
+          unsigned    line;
+        } SM_LIST;
+  static SM_LIST lists [20];
 
   void smartlist_leak_check (void)
   {
@@ -92,6 +92,7 @@ typedef struct smartlist_t {
                   lists[i].sl, lists[i].file, lists[i].line);
     }
   }
+
   static void smartlist_leak_delete (const void *sl)
   {
     unsigned i;

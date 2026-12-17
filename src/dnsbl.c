@@ -46,22 +46,22 @@ typedef enum {
         DNSBL_MAX
       } DNSBL_type;
 
-struct DNSBL_info {
-       union {
-         struct {
-           struct in_addr network;
-           struct in_addr mask;
-         } ip4;
-         struct {
-           struct in6_addr network;
-           struct in6_addr mask;
-         } ip6;
-       } u;
-       unsigned   bits;
-       int        family;  /* AF_INET or AF_INET6 */
-       DNSBL_type type;
-       char       SBL_ref [10];
-     };
+typedef struct DNSBL_info {
+        union {
+          struct {
+            IN_ADDR network;
+            IN_ADDR mask;
+          } ip4;
+          struct {
+            IN6_ADDR network;
+            IN6_ADDR mask;
+          } ip6;
+        } u;
+        unsigned   bits;
+        int        family;  /* AF_INET or AF_INET6 */
+        DNSBL_type type;
+        char       SBL_ref [10];
+      } DNSBL_INFO;
 
 static smartlist_t *DNSBL_list = NULL;
 
@@ -77,13 +77,13 @@ static const char *DNSBL_type_name (DNSBL_type type)
 /**
  * `smartlist_sort()` helper; compare on network.
  *
- * This compares both `DNSBL_info*` nodes with `family == AF_INET`
+ * This compares both `DNSBL_INFO*` nodes with `family == AF_INET`
  * and `family == AF_INET6`.
  */
 static int DNSBL_compare_net (const void **_a, const void **_b)
 {
-  const struct DNSBL_info *a = *_a;
-  const struct DNSBL_info *b = *_b;
+  const DNSBL_INFO *a = *_a;
+  const DNSBL_INFO *b = *_b;
 
   if (a->family != b->family)
   {
@@ -105,8 +105,8 @@ static int DNSBL_compare_net (const void **_a, const void **_b)
   }
   else
   {
-    const struct in6_addr *a_net = &a->u.ip6.network;
-    const struct in6_addr *b_net = &b->u.ip6.network;
+    const IN6_ADDR *a_net = &a->u.ip6.network;
+    const IN6_ADDR *b_net = &b->u.ip6.network;
 
     return memcmp (a_net, b_net, sizeof(*a_net));
   }
@@ -120,8 +120,8 @@ static int DNSBL_compare_net (const void **_a, const void **_b)
  */
 static int DNSBL_compare_is_on_net4 (const void *key, const void **member)
 {
-  const struct DNSBL_info *dnsbl = *member;
-  const struct in_addr    *ia    = key;
+  const DNSBL_INFO *dnsbl = *member;
+  const IN_ADDR    *ia    = key;
   int   rc;
 
   if (dnsbl->family != AF_INET)
@@ -166,8 +166,8 @@ static int DNSBL_compare_is_on_net4 (const void *key, const void **member)
  */
 static int DNSBL_compare_is_on_net6 (const void *key, const void **member)
 {
-  const struct DNSBL_info *dnsbl = *member;
-  const struct in6_addr   *ia    = key;
+  const DNSBL_INFO *dnsbl = *member;
+  const IN6_ADDR   *ia    = key;
   int    rc = -1;
 
   if (dnsbl->family != AF_INET6)
@@ -183,13 +183,13 @@ static int DNSBL_compare_is_on_net6 (const void *key, const void **member)
 
   if (g_cfg.trace_level >= 3)
   {
-    struct in6_addr start_ip, end_ip;
-    char   net_str     [MAX_IP6_SZ+1];
-    char   mask_str    [MAX_IP6_SZ+1];
-    char   ip_str      [MAX_IP6_SZ+1];
-    char   start_ip_str[MAX_IP6_SZ+1];
-    char   end_ip_str  [MAX_IP6_SZ+1];
-    int    i;
+    IN6_ADDR start_ip, end_ip;
+    char     net_str     [MAX_IP6_SZ+1];
+    char     mask_str    [MAX_IP6_SZ+1];
+    char     ip_str      [MAX_IP6_SZ+1];
+    char     start_ip_str[MAX_IP6_SZ+1];
+    char     end_ip_str  [MAX_IP6_SZ+1];
+    int      i;
 
     for (i = 0; i < IN6ADDRSZ; i++)
     {
@@ -227,9 +227,9 @@ static int DNSBL_compare_is_on_net6 (const void *key, const void **member)
  *         24.233.0.0/19 ; SBL210084
  *       ```
  */
-static bool DNSBL_check_common (const struct in_addr *ip4, const struct in6_addr *ip6, const char **sbl_ref)
+static bool DNSBL_check_common (const IN_ADDR *ip4, const IN6_ADDR *ip6, const char **sbl_ref)
 {
-  const struct DNSBL_info *dnsbl;
+  const DNSBL_INFO *dnsbl;
 
   if (sbl_ref)
      *sbl_ref = NULL;
@@ -246,14 +246,14 @@ static bool DNSBL_check_common (const struct in_addr *ip4, const struct in6_addr
   return (dnsbl ? true : false);
 }
 
-bool DNSBL_check_ipv4 (const struct in_addr *ip4, const char **sbl_ref)
+bool DNSBL_check_ipv4 (const IN_ADDR *ip4, const char **sbl_ref)
 {
   if (!INET_util_addr_is_global(ip4, NULL))
      return (false);
   return DNSBL_check_common (ip4, NULL, sbl_ref);
 }
 
-bool DNSBL_check_ipv6 (const struct in6_addr *ip6, const char **sbl_ref)
+bool DNSBL_check_ipv6 (const IN6_ADDR *ip6, const char **sbl_ref)
 {
   if (!INET_util_addr_is_global(NULL, ip6))
      return (false);
@@ -274,7 +274,7 @@ static void DNSBL_dump (void)
 
   for (i = 0; i < max; i++)
   {
-    const struct DNSBL_info *dnsbl = smartlist_get (DNSBL_list, i);
+    const DNSBL_INFO *dnsbl = smartlist_get (DNSBL_list, i);
     char  addr [MAX_IP6_SZ+1];
     char  mask [MAX_IP6_SZ+1];
     char  cidr [MAX_IP6_SZ+11];
@@ -302,8 +302,8 @@ static int DNSBL_test_single (const char *addr_str)
 {
   char addr_buf [MAX_IP6_SZ+3];
   union {
-    struct in_addr  ip4;
-    struct in6_addr ip6;
+    IN_ADDR  ip4;
+    IN6_ADDR ip6;
   } addr;
   const char *sbl_ref = NULL;
   const char *remark;
@@ -350,17 +350,17 @@ static int DNSBL_test_single (const char *addr_str)
  * Further details for the SBL-reference is found from:
  *   https://www.spamhaus.org/sbl/query/SBL<xxx>
  */
-struct test_list {
-       int         family;
-       const char *addr;
-       const char *sbl_ref;
-     };
+typedef struct test_list {
+        int         family;
+        const char *addr;
+        const char *sbl_ref;
+      } TEST_LIST;
 
 static int DNSBL_test (const char *addr_str)
 {
   int    i, rc;
   WORD   save1, save4, save5;
-  static const struct test_list tests[] = {
+  static const TEST_LIST tests[] = {
                     { AF_INET,  "192.219.208.2", "103496" },  /* in drop.txt */
                     { AF_INET,  "24.233.0.21",   "210084" },
                     { AF_INET,  "8.8.8.8",       "<none>" },  /* Google's NS */
@@ -369,7 +369,7 @@ static int DNSBL_test (const char *addr_str)
                     { AF_INET6, "2a06:e480::ff", "301771" },
                     { AF_INET6, "2607:d100::1",  "347495" }
                   };
-  const struct test_list *test = tests;
+  const TEST_LIST *test = tests;
 
   if (addr_str)
      return DNSBL_test_single (addr_str);
@@ -393,8 +393,8 @@ static int DNSBL_test (const char *addr_str)
   for (i = rc = 0; i < DIM(tests); i++, test++)
   {
     union {
-      struct in_addr  ip4;
-      struct in6_addr ip6;
+      IN_ADDR  ip4;
+      IN6_ADDR ip6;
     } addr;
     const char *sbl_ref = NULL;
     const char *country_code, *location, *okay;
@@ -584,9 +584,9 @@ int DNSBL_update_files (bool force_update)
  */
 static void DNSBL_parse_DROP (smartlist_t *sl, const char *line)
 {
-  struct DNSBL_info *dnsbl;
-  int                bits = 0;
-  char               addr [MAX_IP6_SZ+1]; /* In case an IPv6-address shows up */
+  DNSBL_INFO *dnsbl;
+  int         bits = 0;
+  char        addr [MAX_IP6_SZ+1]; /* In case an IPv6-address shows up */
 
   if (sscanf(line, "%[0-9.]/%d ; SBL", addr, &bits) != 2)
      return;
@@ -614,9 +614,9 @@ static void DNSBL_parse_DROP (smartlist_t *sl, const char *line)
  */
 static void DNSBL_parse_DROPv6 (smartlist_t *sl, const char *line)
 {
-  struct DNSBL_info *dnsbl;
-  int                bits = 0;
-  char               addr [MAX_IP6_SZ+1];
+  DNSBL_INFO *dnsbl;
+  int         bits = 0;
+  char        addr [MAX_IP6_SZ+1];
 
   if (sscanf(line, "%[a-f0-9:]/%d ; SBL", addr, &bits) != 2)
      return;

@@ -57,11 +57,11 @@ typedef enum ext_enum {
 
 /* Search-list for GUIDs of extension functions.
  */
-struct extension_hook_list {
-       extensions  ext;
-       GUID        guid;
-       const char *guid_name;
-     };
+typedef struct extension_hook_list {
+        extensions  ext;
+        GUID        guid;
+        const char *guid_name;
+      } EXTENSION_HOOK_LIST;
 
 /**
  * \todo These should be in "Thread Local Storage"
@@ -95,13 +95,13 @@ static BOOL PASCAL hooked_ACCEPTEX (SOCKET      listen_sock,
   return (rc);
 }
 
-static BOOL PASCAL hooked_CONNECTEX (SOCKET                 s,
-                                     const struct sockaddr *name,
-                                     int                    name_len,
-                                     void                  *send_buf,
-                                     DWORD                  send_data_len,
-                                     DWORD                 *bytes_sent,
-                                     OVERLAPPED            *ov)
+static BOOL PASCAL hooked_CONNECTEX (SOCKET          s,
+                                     const SOCKADDR *name,
+                                     int             name_len,
+                                     void           *send_buf,
+                                     DWORD           send_data_len,
+                                     DWORD          *bytes_sent,
+                                     OVERLAPPED     *ov)
 {
   BOOL rc = (*orig_CONNECTEX) (s, name, name_len, send_buf, send_data_len, bytes_sent, ov);
 
@@ -129,14 +129,14 @@ static BOOL PASCAL hooked_DISCONNECTEX (SOCKET      s,
   return (rc);
 }
 
-static void PASCAL hooked_GETACCEPTEXSOCKADDRS (void             *out_buf,
-                                                DWORD             recv_data_len,
-                                                DWORD             local_addr_len,
-                                                DWORD             remote_addr_len,
-                                                struct sockaddr **local_sa,
-                                                INT              *local_sa_len,
-                                                struct sockaddr **remote_sa,
-                                                INT              *remote_sa_len)
+static void PASCAL hooked_GETACCEPTEXSOCKADDRS (void      *out_buf,
+                                                DWORD      recv_data_len,
+                                                DWORD      local_addr_len,
+                                                DWORD      remote_addr_len,
+                                                SOCKADDR **local_sa,
+                                                INT       *local_sa_len,
+                                                SOCKADDR **remote_sa,
+                                                INT       *remote_sa_len)
 {
   (*orig_GETACCEPTEXSOCKADDRS) (out_buf, recv_data_len, local_addr_len,
                                 remote_addr_len, local_sa, local_sa_len,
@@ -270,17 +270,17 @@ static INT WSAAPI hooked_WSAPOLL (WSAPOLLFD *fdarray,
 
 #define ADD_HOOK(guid) { ex_##guid, WSAID_##guid, "WSAID_" #guid }
 
-static struct extension_hook_list extension_hooks[] = {
-                                  ADD_HOOK (ACCEPTEX),
-                                  ADD_HOOK (CONNECTEX),
-                                  ADD_HOOK (DISCONNECTEX),
-                                  ADD_HOOK (GETACCEPTEXSOCKADDRS),
-                                  ADD_HOOK (TRANSMITFILE),
-                                  ADD_HOOK (TRANSMITPACKETS),
-                                  ADD_HOOK (WSARECVMSG),
-                                  ADD_HOOK (WSASENDMSG),
-                                  ADD_HOOK (WSAPOLL)
-                                };
+static EXTENSION_HOOK_LIST extension_hooks[] = {
+                           ADD_HOOK (ACCEPTEX),
+                           ADD_HOOK (CONNECTEX),
+                           ADD_HOOK (DISCONNECTEX),
+                           ADD_HOOK (GETACCEPTEXSOCKADDRS),
+                           ADD_HOOK (TRANSMITFILE),
+                           ADD_HOOK (TRANSMITPACKETS),
+                           ADD_HOOK (WSARECVMSG),
+                           ADD_HOOK (WSASENDMSG),
+                           ADD_HOOK (WSAPOLL)
+                         };
 
 static extensions find_extension_func (const GUID *in_guid)
 {

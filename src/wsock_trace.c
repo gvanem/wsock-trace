@@ -136,424 +136,415 @@ static void        wstrace_printf (bool first_line,
  */
 #include "wsock_hooks.c"
 
-/**
- * \def DEF_FUNC()
- * Handy macro to both define and declare the function-pointer.
- */
-#define DEF_FUNC(ret, f, args)  typedef ret (WINAPI *func_##f) args; \
-                                static func_##f  p_##f = NULL
+DEF_WIN_FUNC (SOCKET,      socket,      (int family, int type, int protocol));
+DEF_WIN_FUNC (SOCKET,      accept,      (SOCKET s, struct sockaddr *addr, int *addr_len));
+DEF_WIN_FUNC (int,         bind,        (SOCKET s, const struct sockaddr *addr, int addr_len));
+DEF_WIN_FUNC (int,         shutdown,    (SOCKET s, int how));
+DEF_WIN_FUNC (int,         closesocket, (SOCKET s));
+DEF_WIN_FUNC (int,         connect,     (SOCKET s, const struct sockaddr *addr, int addr_len));
+DEF_WIN_FUNC (int,         ioctlsocket, (SOCKET s, long opt, u_long *arg));
+DEF_WIN_FUNC (int,         select,      (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const struct timeval *timeout));
+DEF_WIN_FUNC (int,         listen,      (SOCKET s, int backlog));
+DEF_WIN_FUNC (int,         recv,        (SOCKET s, char *buf, int buf_len, int flags));
+DEF_WIN_FUNC (int,         recvfrom,    (SOCKET s, char *buf, int buf_len, int flags, struct sockaddr *from, int *from_len));
+DEF_WIN_FUNC (int,         send,        (SOCKET s, const char *buf, int buf_len, int flags));
+DEF_WIN_FUNC (int,         sendto,      (SOCKET s, const char *buf, int buf_len, int flags, const struct sockaddr *to, int to_len));
+DEF_WIN_FUNC (int,         setsockopt,  (SOCKET s, int level, int opt, const char *opt_val, int opt_len));
+DEF_WIN_FUNC (int,         getsockopt,  (SOCKET s, int level, int opt, char *opt_val, int *opt_len));
+DEF_WIN_FUNC (int,         gethostname, (char *buf, int buf_len));
+DEF_WIN_FUNC (int,         getpeername, (SOCKET s, struct sockaddr *name, int *namelen));
+DEF_WIN_FUNC (int,         getsockname, (SOCKET s, struct sockaddr *name, int *namelen));
+DEF_WIN_FUNC (u_short,     htons,       (u_short x));
+DEF_WIN_FUNC (u_short,     ntohs,       (u_short x));
+DEF_WIN_FUNC (u_long,      htonl,       (u_long x));
+DEF_WIN_FUNC (u_long,      ntohl,       (u_long x));
+DEF_WIN_FUNC (int,         WSAHtons,    (SOCKET s, u_short value, u_short *result));
+DEF_WIN_FUNC (int,         WSAHtonl,    (SOCKET s, u_long  value, u_long  *result));
+DEF_WIN_FUNC (int,         WSANtohs,    (SOCKET s, u_short value, u_short *result));
+DEF_WIN_FUNC (int,         WSANtohl,    (SOCKET s, u_long  value, u_long  *result));
+DEF_WIN_FUNC (DWORD,       inet_addr,   (const char *addr));
+DEF_WIN_FUNC (char *,      inet_ntoa,   (struct in_addr addr));
 
-DEF_FUNC (SOCKET,      socket,      (int family, int type, int protocol));
-DEF_FUNC (SOCKET,      accept,      (SOCKET s, struct sockaddr *addr, int *addr_len));
-DEF_FUNC (int,         bind,        (SOCKET s, const struct sockaddr *addr, int addr_len));
-DEF_FUNC (int,         shutdown,    (SOCKET s, int how));
-DEF_FUNC (int,         closesocket, (SOCKET s));
-DEF_FUNC (int,         connect,     (SOCKET s, const struct sockaddr *addr, int addr_len));
-DEF_FUNC (int,         ioctlsocket, (SOCKET s, long opt, u_long *arg));
-DEF_FUNC (int,         select,      (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const struct timeval *timeout));
-DEF_FUNC (int,         listen,      (SOCKET s, int backlog));
-DEF_FUNC (int,         recv,        (SOCKET s, char *buf, int buf_len, int flags));
-DEF_FUNC (int,         recvfrom,    (SOCKET s, char *buf, int buf_len, int flags, struct sockaddr *from, int *from_len));
-DEF_FUNC (int,         send,        (SOCKET s, const char *buf, int buf_len, int flags));
-DEF_FUNC (int,         sendto,      (SOCKET s, const char *buf, int buf_len, int flags, const struct sockaddr *to, int to_len));
-DEF_FUNC (int,         setsockopt,  (SOCKET s, int level, int opt, const char *opt_val, int opt_len));
-DEF_FUNC (int,         getsockopt,  (SOCKET s, int level, int opt, char *opt_val, int *opt_len));
-DEF_FUNC (int,         gethostname, (char *buf, int buf_len));
-DEF_FUNC (int,         getpeername, (SOCKET s, struct sockaddr *name, int *namelen));
-DEF_FUNC (int,         getsockname, (SOCKET s, struct sockaddr *name, int *namelen));
-DEF_FUNC (u_short,     htons,       (u_short x));
-DEF_FUNC (u_short,     ntohs,       (u_short x));
-DEF_FUNC (u_long,      htonl,       (u_long x));
-DEF_FUNC (u_long,      ntohl,       (u_long x));
-DEF_FUNC (int,         WSAHtons,    (SOCKET s, u_short value, u_short *result));
-DEF_FUNC (int,         WSAHtonl,    (SOCKET s, u_long  value, u_long  *result));
-DEF_FUNC (int,         WSANtohs,    (SOCKET s, u_short value, u_short *result));
-DEF_FUNC (int,         WSANtohl,    (SOCKET s, u_long  value, u_long  *result));
-DEF_FUNC (DWORD,       inet_addr,   (const char *addr));
-DEF_FUNC (char *,      inet_ntoa,   (struct in_addr addr));
+DEF_WIN_FUNC (struct servent *,  getservbyport,    (int port, const char *proto));
+DEF_WIN_FUNC (struct servent *,  getservbyname,    (const char *serv, const char *proto));
+DEF_WIN_FUNC (struct hostent *,  gethostbyname,    (const char *name));
+DEF_WIN_FUNC (struct hostent *,  gethostbyaddr,    (const char *addr, int len, int type));
+DEF_WIN_FUNC (struct protoent *, getprotobynumber, (int num));
+DEF_WIN_FUNC (struct protoent *, getprotobyname,   (const char *name));
 
-DEF_FUNC (struct servent *,  getservbyport,    (int port, const char *proto));
-DEF_FUNC (struct servent *,  getservbyname,    (const char *serv, const char *proto));
-DEF_FUNC (struct hostent *,  gethostbyname,    (const char *name));
-DEF_FUNC (struct hostent *,  gethostbyaddr,    (const char *addr, int len, int type));
-DEF_FUNC (struct protoent *, getprotobynumber, (int num));
-DEF_FUNC (struct protoent *, getprotobyname,   (const char *name));
+DEF_WIN_FUNC (int, getnameinfo, (const struct sockaddr *sa,
+                                 socklen_t              sa_len,
+                                 char                  *buf,
+                                 DWORD                  buf_size,
+                                 char                  *serv_buf,
+                                 DWORD                  serv_buf_size,
+                                 int                    flags));
 
-DEF_FUNC (int, getnameinfo, (const struct sockaddr *sa,
-                             socklen_t              sa_len,
-                             char                  *buf,
-                             DWORD                  buf_size,
-                             char                  *serv_buf,
-                             DWORD                  serv_buf_size,
-                             int                    flags));
+DEF_WIN_FUNC (int, GetNameInfoW, (const SOCKADDR *sockaddr,
+                                  socklen_t       sockaddr_len,
+                                  wchar_t        *host,
+                                  DWORD           host_size,
+                                  wchar_t        *serv_buf,
+                                  DWORD           serv_buf_size,
+                                  INT             flags));
 
-DEF_FUNC (int, GetNameInfoW, (const SOCKADDR *sockaddr,
-                              socklen_t       sockaddr_len,
-                              wchar_t        *host,
-                              DWORD           host_size,
-                              wchar_t        *serv_buf,
-                              DWORD           serv_buf_size,
-                              INT             flags));
+DEF_WIN_FUNC (int, GetHostNameW, (wchar_t *buf, int buf_len));
 
-DEF_FUNC (int, GetHostNameW, (wchar_t *buf, int buf_len));
+DEF_WIN_FUNC (int, getaddrinfo, (const char            *host_name,
+                                 const char            *serv_name,
+                                 const struct addrinfo *hints,
+                                 struct addrinfo      **res));
 
-DEF_FUNC (int, getaddrinfo, (const char            *host_name,
-                             const char            *serv_name,
-                             const struct addrinfo *hints,
-                             struct addrinfo      **res));
+DEF_WIN_FUNC (void, freeaddrinfo, (struct addrinfo *ai));
 
-DEF_FUNC (void, freeaddrinfo, (struct addrinfo *ai));
+DEF_WIN_FUNC (int,  WSAStartup,      (WORD version, LPWSADATA data));
+DEF_WIN_FUNC (int,  WSACleanup,      (void));
+DEF_WIN_FUNC (int,  WSAGetLastError, (void));
+DEF_WIN_FUNC (void, WSASetLastError, (int err));
 
-DEF_FUNC (int,  WSAStartup,      (WORD version, LPWSADATA data));
-DEF_FUNC (int,  WSACleanup,      (void));
-DEF_FUNC (int,  WSAGetLastError, (void));
-DEF_FUNC (void, WSASetLastError, (int err));
+DEF_WIN_FUNC (int,  WSAIoctl, (SOCKET                             s,
+                               DWORD                              code,
+                               void                              *vals,
+                               DWORD                              size_in,
+                               void                              *out_buf,
+                               DWORD                              out_size,
+                               DWORD                             *size_ret,
+                               WSAOVERLAPPED                     *ov,
+                               LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
-DEF_FUNC (int,  WSAIoctl, (SOCKET                             s,
-                           DWORD                              code,
-                           void                              *vals,
-                           DWORD                              size_in,
-                           void                              *out_buf,
-                           DWORD                              out_size,
-                           DWORD                             *size_ret,
-                           WSAOVERLAPPED                     *ov,
-                           LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
+DEF_WIN_FUNC (WSAEVENT, WSACreateEvent, (void));
+DEF_WIN_FUNC (BOOL,     WSACloseEvent,  (WSAEVENT));
+DEF_WIN_FUNC (BOOL,     WSASetEvent,    (WSAEVENT));
+DEF_WIN_FUNC (BOOL,     WSAResetEvent,  (WSAEVENT));
 
-DEF_FUNC (WSAEVENT, WSACreateEvent, (void));
-DEF_FUNC (BOOL,     WSACloseEvent,  (WSAEVENT));
-DEF_FUNC (BOOL,     WSASetEvent,    (WSAEVENT));
-DEF_FUNC (BOOL,     WSAResetEvent,  (WSAEVENT));
+DEF_WIN_FUNC (int, WSAEventSelect, (SOCKET   s,
+                                    WSAEVENT hnd,
+                                    long     net_ev));
 
-DEF_FUNC (int, WSAEventSelect, (SOCKET   s,
-                                WSAEVENT hnd,
-                                long     net_ev));
+DEF_WIN_FUNC (int, WSAAsyncSelect, (SOCKET       s,
+                                    HWND         wnd,
+                                    unsigned int msg,
+                                    long         net_ev));
 
-DEF_FUNC (int, WSAAsyncSelect, (SOCKET       s,
-                                HWND         wnd,
-                                unsigned int msg,
-                                long         net_ev));
+DEF_WIN_FUNC (SOCKET, WSAAccept, (SOCKET       s,
+                                  struct sockaddr *sa,
+                                  int             *sa_len,
+                                  LPCONDITIONPROC  condition,
+                                  DWORD_PTR        callback_data));
 
-DEF_FUNC (SOCKET, WSAAccept, (SOCKET       s,
-                              struct sockaddr *sa,
-                              int             *sa_len,
-                              LPCONDITIONPROC  condition,
-                              DWORD_PTR        callback_data));
-
-DEF_FUNC (int, WSARecv, (SOCKET                             s,
-                         WSABUF                            *bufs,
-                         DWORD                              num_bufs,
-                         DWORD                             *num_bytes,
-                         DWORD                             *flags,
-                         WSAOVERLAPPED                     *ov,
-                         LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
-
-DEF_FUNC (int, WSARecvFrom, (SOCKET                             s,
+DEF_WIN_FUNC (int, WSARecv, (SOCKET                             s,
                              WSABUF                            *bufs,
                              DWORD                              num_bufs,
                              DWORD                             *num_bytes,
                              DWORD                             *flags,
-                             struct sockaddr                   *from,
-                             INT                               *from_len,
                              WSAOVERLAPPED                     *ov,
                              LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
-DEF_FUNC (int, WSARecvDisconnect, (SOCKET  s,
-                                   WSABUF *disconnect_data));
+DEF_WIN_FUNC (int, WSARecvFrom, (SOCKET                             s,
+                                 WSABUF                            *bufs,
+                                 DWORD                              num_bufs,
+                                 DWORD                             *num_bytes,
+                                 DWORD                             *flags,
+                                 struct sockaddr                   *from,
+                                 INT                               *from_len,
+                                 WSAOVERLAPPED                     *ov,
+                                 LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
-DEF_FUNC (int, WSARecvEx, (SOCKET s,
-                           char  *buf,
-                           int    buf_len,
-                           int   *flags));
+DEF_WIN_FUNC (int, WSARecvDisconnect, (SOCKET  s,
+                                       WSABUF *disconnect_data));
 
-DEF_FUNC (int, WSASend, (SOCKET                             s,
-                         WSABUF                            *bufs,
-                         DWORD                              num_bufs,
-                         DWORD                             *num_bytes,
-                         DWORD                              flags,
-                         WSAOVERLAPPED                     *ov,
-                         LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
+DEF_WIN_FUNC (int, WSARecvEx, (SOCKET s,
+                               char  *buf,
+                               int    buf_len,
+                               int   *flags));
 
-DEF_FUNC (int, WSASendTo, (SOCKET                             s,
-                           WSABUF                            *bufs,
-                           DWORD                              num_bufs,
-                           DWORD                             *num_bytes,
-                           DWORD                              flags,
-                           const struct sockaddr             *to,
-                           int                                to_len,
-                           WSAOVERLAPPED                     *ow,
-                           LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
+DEF_WIN_FUNC (int, WSASend, (SOCKET                             s,
+                             WSABUF                            *bufs,
+                             DWORD                              num_bufs,
+                             DWORD                             *num_bytes,
+                             DWORD                              flags,
+                             WSAOVERLAPPED                     *ov,
+                             LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
-DEF_FUNC (int, WSASendMsg, (SOCKET                             s,
-                            WSAMSG                            *msg,
-                            DWORD                              flags,
-                            DWORD                             *num_bytes_sent,
-                            WSAOVERLAPPED                     *ov,
-                            LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
+DEF_WIN_FUNC (int, WSASendTo, (SOCKET                             s,
+                               WSABUF                            *bufs,
+                               DWORD                              num_bufs,
+                               DWORD                             *num_bytes,
+                               DWORD                              flags,
+                               const struct sockaddr             *to,
+                               int                                to_len,
+                               WSAOVERLAPPED                     *ow,
+                               LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
-DEF_FUNC (int, WSAConnect, (SOCKET                 s,
-                            const struct sockaddr *name,
-                            int                    namelen,
-                            WSABUF                *caller_data,
-                            WSABUF                *callee_data,
-                            QOS                   *SQOS,
-                            QOS                   *GQOS));
+DEF_WIN_FUNC (int, WSASendMsg, (SOCKET                             s,
+                                WSAMSG                            *msg,
+                                DWORD                              flags,
+                                DWORD                             *num_bytes_sent,
+                                WSAOVERLAPPED                     *ov,
+                                LPWSAOVERLAPPED_COMPLETION_ROUTINE func));
 
+DEF_WIN_FUNC (int, WSAConnect, (SOCKET                 s,
+                                const struct sockaddr *name,
+                                int                    namelen,
+                                WSABUF                *caller_data,
+                                WSABUF                *callee_data,
+                                QOS                   *SQOS,
+                                QOS                   *GQOS));
 
-DEF_FUNC (BOOL, WSAConnectByList, (SOCKET                s,
-                                   SOCKET_ADDRESS_LIST  *socket_addr_list,
-                                   DWORD                *local_addr_len,
-                                   SOCKADDR             *local_addr,
-                                   DWORD                *remote_addr_len,
-                                   SOCKADDR             *remote_addr,
-                                   const struct timeval *timeout,
-                                   WSAOVERLAPPED        *reserved));
+DEF_WIN_FUNC (BOOL, WSAConnectByList, (SOCKET                s,
+                                       SOCKET_ADDRESS_LIST  *socket_addr_list,
+                                       DWORD                *local_addr_len,
+                                       SOCKADDR             *local_addr,
+                                       DWORD                *remote_addr_len,
+                                       SOCKADDR             *remote_addr,
+                                       const struct timeval *timeout,
+                                       WSAOVERLAPPED        *reserved));
 
-DEF_FUNC (BOOL, WSAConnectByNameA, (SOCKET                s,
-                                    const char           *node_name,
-                                    const char           *service_name,
-                                    DWORD                *local_addr_len,
-                                    SOCKADDR             *local_addr,
-                                    DWORD                *remote_addr_len,
-                                    SOCKADDR             *remote_addr,
-                                    const struct timeval *timeout,
-                                    WSAOVERLAPPED        *reserved));
+DEF_WIN_FUNC (BOOL, WSAConnectByNameA, (SOCKET                s,
+                                        const char           *node_name,
+                                        const char           *service_name,
+                                        DWORD                *local_addr_len,
+                                        SOCKADDR             *local_addr,
+                                        DWORD                *remote_addr_len,
+                                        SOCKADDR             *remote_addr,
+                                        const struct timeval *timeout,
+                                        WSAOVERLAPPED        *reserved));
 
-DEF_FUNC (BOOL, WSAConnectByNameW, (SOCKET                s,
-                                    LPWSTR                node_name,
-                                    LPWSTR                service_name,
-                                    DWORD                *local_addr_len,
-                                    SOCKADDR             *local_addr,
-                                    DWORD                *remote_addr_len,
-                                    SOCKADDR             *remote_addr,
-                                    const struct timeval *timeout,
-                                    WSAOVERLAPPED        *reserved));
+DEF_WIN_FUNC (BOOL, WSAConnectByNameW, (SOCKET                s,
+                                        LPWSTR                node_name,
+                                        LPWSTR                service_name,
+                                        DWORD                *local_addr_len,
+                                        SOCKADDR             *local_addr,
+                                        DWORD                *remote_addr_len,
+                                        SOCKADDR             *remote_addr,
+                                        const struct timeval *timeout,
+                                        WSAOVERLAPPED        *reserved));
 
-DEF_FUNC (int, __WSAFDIsSet,  (SOCKET s,
-                               fd_set *fds));
+DEF_WIN_FUNC (int, __WSAFDIsSet,  (SOCKET s, fd_set *fds));
 
-DEF_FUNC (SOCKET, WSASocketA, (int                af,
-                               int                type,
-                               int                protocol,
-                               WSAPROTOCOL_INFOA *protocol_info,
-                               GROUP              grp,
-                               DWORD              flags));
+DEF_WIN_FUNC (SOCKET, WSASocketA, (int                af,
+                                   int                type,
+                                   int                protocol,
+                                   WSAPROTOCOL_INFOA *protocol_info,
+                                   GROUP              grp,
+                                   DWORD              flags));
 
-DEF_FUNC (SOCKET, WSASocketW, (int                af,
-                               int                type,
-                               int                protocol,
-                               WSAPROTOCOL_INFOW *protocol_info,
-                               GROUP              grp,
-                               DWORD              flags));
+DEF_WIN_FUNC (SOCKET, WSASocketW, (int                af,
+                                   int                type,
+                                   int                protocol,
+                                   WSAPROTOCOL_INFOW *protocol_info,
+                                   GROUP              grp,
+                                   DWORD              flags));
 
-DEF_FUNC (int, WSADuplicateSocketA, (SOCKET             s,
-                                     DWORD              process_id,
-                                     WSAPROTOCOL_INFOA *protocol_info));
+DEF_WIN_FUNC (int, WSADuplicateSocketA, (SOCKET             s,
+                                         DWORD              process_id,
+                                         WSAPROTOCOL_INFOA *protocol_info));
 
-DEF_FUNC (int, WSADuplicateSocketW, (SOCKET             s,
-                                     DWORD              process_id,
-                                     WSAPROTOCOL_INFOW *protocol_info));
+DEF_WIN_FUNC (int, WSADuplicateSocketW, (SOCKET             s,
+                                         DWORD              process_id,
+                                         WSAPROTOCOL_INFOW *protocol_info));
 
-DEF_FUNC (INT, WSAAddressToStringA, (SOCKADDR          *address,
-                                     DWORD              address_len,
-                                     WSAPROTOCOL_INFOA *protocol_info,
-                                     char              *result_string,
-                                     DWORD             *result_string_len));
+DEF_WIN_FUNC (INT, WSAAddressToStringA, (SOCKADDR          *address,
+                                         DWORD              address_len,
+                                         WSAPROTOCOL_INFOA *protocol_info,
+                                         char              *result_string,
+                                         DWORD             *result_string_len));
 
-DEF_FUNC (INT, WSAAddressToStringW, (SOCKADDR          *address,
-                                     DWORD              address_len,
-                                     WSAPROTOCOL_INFOW *protocol_info,
-                                     wchar_t           *result_string,
-                                     DWORD             *result_string_len));
+DEF_WIN_FUNC (INT, WSAAddressToStringW, (SOCKADDR          *address,
+                                         DWORD              address_len,
+                                         WSAPROTOCOL_INFOW *protocol_info,
+                                         wchar_t           *result_string,
+                                         DWORD             *result_string_len));
 
-DEF_FUNC (INT, WSAStringToAddressA, (char              *address_str,
-                                     INT                address_fam,
-                                     WSAPROTOCOL_INFOA *protocol_info,
-                                     SOCKADDR          *address,
-                                     INT               *address_len));
+DEF_WIN_FUNC (INT, WSAStringToAddressA, (char              *address_str,
+                                         INT                address_fam,
+                                         WSAPROTOCOL_INFOA *protocol_info,
+                                         SOCKADDR          *address,
+                                         INT               *address_len));
 
-DEF_FUNC (INT, WSAStringToAddressW, (wchar_t           *address_str,
-                                     INT                address_fam,
-                                     WSAPROTOCOL_INFOW *protocol_info,
-                                     SOCKADDR          *address,
-                                     INT               *address_len));
+DEF_WIN_FUNC (INT, WSAStringToAddressW, (wchar_t           *address_str,
+                                         INT                address_fam,
+                                         WSAPROTOCOL_INFOW *protocol_info,
+                                         SOCKADDR          *address,
+                                         INT               *address_len));
 
-DEF_FUNC (int, WSAEnumNetworkEvents, (SOCKET            s,
-                                      WSAEVENT          ev,
-                                      WSANETWORKEVENTS *events));
+DEF_WIN_FUNC (int, WSAEnumNetworkEvents, (SOCKET            s,
+                                          WSAEVENT          ev,
+                                          WSANETWORKEVENTS *events));
 
-DEF_FUNC (int, WSAEnumProtocolsA, (int               *protocols,
-                                   WSAPROTOCOL_INFOA *proto_info,
-                                   DWORD             *buf_len));
+DEF_WIN_FUNC (int, WSAEnumProtocolsA, (int               *protocols,
+                                       WSAPROTOCOL_INFOA *proto_info,
+                                       DWORD             *buf_len));
 
-DEF_FUNC (int, WSAEnumProtocolsW, (int               *protocols,
-                                   WSAPROTOCOL_INFOW *proto_info,
-                                   DWORD             *buf_len));
+DEF_WIN_FUNC (int, WSAEnumProtocolsW, (int               *protocols,
+                                       WSAPROTOCOL_INFOW *proto_info,
+                                       DWORD             *buf_len));
 
-DEF_FUNC (int, WSAEnumNameSpaceProvidersA, (DWORD              *buf_len,
-                                            WSANAMESPACE_INFOA *buf));
+DEF_WIN_FUNC (int, WSAEnumNameSpaceProvidersA, (DWORD              *buf_len,
+                                                WSANAMESPACE_INFOA *buf));
 
-DEF_FUNC (int, WSAEnumNameSpaceProvidersW, (DWORD              *buf_len,
-                                            WSANAMESPACE_INFOW *buf));
+DEF_WIN_FUNC (int, WSAEnumNameSpaceProvidersW, (DWORD              *buf_len,
+                                                WSANAMESPACE_INFOW *buf));
 
-DEF_FUNC (int, WSAEnumNameSpaceProvidersExA, (DWORD                *buf_len,
-                                              WSANAMESPACE_INFOEXA *buf));
+DEF_WIN_FUNC (int, WSAEnumNameSpaceProvidersExA, (DWORD                *buf_len,
+                                                  WSANAMESPACE_INFOEXA *buf));
 
-DEF_FUNC (int, WSAEnumNameSpaceProvidersExW, (DWORD                *buf_len,
-                                              WSANAMESPACE_INFOEXW *buf));
+DEF_WIN_FUNC (int, WSAEnumNameSpaceProvidersExW, (DWORD                *buf_len,
+                                                  WSANAMESPACE_INFOEXW *buf));
 
-DEF_FUNC (DWORD, WSAWaitForMultipleEvents, (DWORD           num_ev,
-                                            const WSAEVENT *ev,
-                                            BOOL            wait_all,
-                                            DWORD           timeout,
-                                            BOOL            alertable));
+DEF_WIN_FUNC (DWORD, WSAWaitForMultipleEvents, (DWORD           num_ev,
+                                                const WSAEVENT *ev,
+                                                BOOL            wait_all,
+                                                DWORD           timeout,
+                                                BOOL            alertable));
 
-DEF_FUNC (DWORD, WaitForMultipleObjectsEx, (DWORD         num_ev,
-                                            const HANDLE *hnd,
-                                            BOOL          wait_all,
-                                            DWORD         timeout,
-                                            BOOL          alertable));
+DEF_WIN_FUNC (DWORD, WaitForMultipleObjectsEx, (DWORD         num_ev,
+                                                const HANDLE *hnd,
+                                                BOOL          wait_all,
+                                                DWORD         timeout,
+                                                BOOL          alertable));
 
-DEF_FUNC (int, WSACancelBlockingCall, (void));
+DEF_WIN_FUNC (int, WSACancelBlockingCall, (void));
 
-DEF_FUNC (int, WSCGetProviderPath, (GUID    *provider_id,
-                                    wchar_t *provider_dll_path,
-                                    int     *provider_dll_path_len,
-                                    int     *error));
+DEF_WIN_FUNC (int, WSCGetProviderPath, (GUID    *provider_id,
+                                        wchar_t *provider_dll_path,
+                                        int     *provider_dll_path_len,
+                                        int     *error));
 
-DEF_FUNC (int, GetAddrInfoW, (const wchar_t   *host_name,
-                              const wchar_t   *serv_name,
-                              const ADDRINFOW *hints,
-                              ADDRINFOW      **res));
+DEF_WIN_FUNC (int, GetAddrInfoW, (const wchar_t   *host_name,
+                                  const wchar_t   *serv_name,
+                                  const ADDRINFOW *hints,
+                                  ADDRINFOW      **res));
 
-DEF_FUNC (void, FreeAddrInfoW, (ADDRINFOW *ai));
+DEF_WIN_FUNC (void, FreeAddrInfoW, (ADDRINFOW *ai));
 
 /**
  * Windows-Vista functions.
  */
-DEF_FUNC (int,   WSAPoll,   (WSAPOLLFD *fd_array, ULONG fds, int timeout));
-DEF_FUNC (INT,   inet_pton, (int family, const char *string, void *res));
-DEF_FUNC (PCSTR, inet_ntop, (int family, const void *addr, char *string, size_t string_size));
-DEF_FUNC (INT,   InetPtonW, (int family, PCWSTR waddr, void *waddr_dest));
-DEF_FUNC (PCWSTR,InetNtopW, (int family, const void *addr, PWSTR res_buf, size_t res_buf_size));
+DEF_WIN_FUNC (int,   WSAPoll,   (WSAPOLLFD *fd_array, ULONG fds, int timeout));
+DEF_WIN_FUNC (INT,   inet_pton, (int family, const char *string, void *res));
+DEF_WIN_FUNC (PCSTR, inet_ntop, (int family, const void *addr, char *string, size_t string_size));
+DEF_WIN_FUNC (INT,   InetPtonW, (int family, PCWSTR waddr, void *waddr_dest));
+DEF_WIN_FUNC (PCWSTR,InetNtopW, (int family, const void *addr, PWSTR res_buf, size_t res_buf_size));
 
 /**
  * Windows-11 functions.
  */
-DEF_FUNC (INT, WSAGetRecvIPEcn, (SOCKET s, DWORD *enabled));
-DEF_FUNC (INT, WSASetRecvIPEcn, (SOCKET s, DWORD enabled));
+DEF_WIN_FUNC (INT, WSAGetRecvIPEcn, (SOCKET s, DWORD *enabled));
+DEF_WIN_FUNC (INT, WSASetRecvIPEcn, (SOCKET s, DWORD enabled));
 
 /**
  * In ntdll.dll
  */
-DEF_FUNC (USHORT, RtlCaptureStackBackTrace, (ULONG  frames_to_skip,
-                                             ULONG  frames_to_capture,
-                                             void **frames,
-                                             ULONG *trace_hash));
+DEF_WIN_FUNC (USHORT, RtlCaptureStackBackTrace, (ULONG  frames_to_skip,
+                                                 ULONG  frames_to_capture,
+                                                 void **frames,
+                                                 ULONG *trace_hash));
 
 #define ADD_VALUE(opt, dll, func)   { opt, NULL, dll, #func, (void**)&p_##func }
 
-static struct LoadTable dyn_funcs [] = {
-              ADD_VALUE (0, "ws2_32.dll", WSAStartup),
-              ADD_VALUE (0, "ws2_32.dll", WSACleanup),
-              ADD_VALUE (0, "ws2_32.dll", WSAGetLastError),
-              ADD_VALUE (0, "ws2_32.dll", WSASetLastError),
-              ADD_VALUE (0, "ws2_32.dll", WSASocketA),
-              ADD_VALUE (0, "ws2_32.dll", WSASocketW),
-              ADD_VALUE (0, "ws2_32.dll", WSAIoctl),
-              ADD_VALUE (0, "ws2_32.dll", WSACreateEvent),
-              ADD_VALUE (0, "ws2_32.dll", WSACloseEvent),
-              ADD_VALUE (0, "ws2_32.dll", WSAResetEvent),
-              ADD_VALUE (0, "ws2_32.dll", WSASetEvent),
-              ADD_VALUE (0, "ws2_32.dll", WSAEventSelect),
-              ADD_VALUE (0, "ws2_32.dll", WSAAsyncSelect),
-              ADD_VALUE (0, "ws2_32.dll", WSAAccept),
-              ADD_VALUE (0, "ws2_32.dll", WSAAddressToStringA),
-              ADD_VALUE (0, "ws2_32.dll", WSAAddressToStringW),
-              ADD_VALUE (0, "ws2_32.dll", WSAStringToAddressA),
-              ADD_VALUE (0, "ws2_32.dll", WSAStringToAddressW),
-              ADD_VALUE (0, "ws2_32.dll", WSADuplicateSocketA),
-              ADD_VALUE (0, "ws2_32.dll", WSADuplicateSocketW),
-              ADD_VALUE (0, "ws2_32.dll", __WSAFDIsSet),
-              ADD_VALUE (0, "ws2_32.dll", WSARecv),
-              ADD_VALUE (0, "ws2_32.dll", WSARecvDisconnect),
-              ADD_VALUE (0, "ws2_32.dll", WSARecvFrom),
-              ADD_VALUE (1, "Mswsock.dll",WSARecvEx),
-              ADD_VALUE (0, "ws2_32.dll", WSASend),
-              ADD_VALUE (0, "ws2_32.dll", WSASendTo),
-              ADD_VALUE (0, "ws2_32.dll", WSAConnect),
-              ADD_VALUE (1, "ws2_32.dll", WSAConnectByList),   /* Windows Vista+ */
-              ADD_VALUE (1, "ws2_32.dll", WSAConnectByNameA),  /* Windows Vista+ */
-              ADD_VALUE (1, "ws2_32.dll", WSAConnectByNameW),  /* Windows Vista+ */
-              ADD_VALUE (1, "ws2_32.dll", WSAPoll),
-              ADD_VALUE (0, "ws2_32.dll", WSAGetOverlappedResult),
-              ADD_VALUE (0, "ws2_32.dll", WSAEnumNetworkEvents),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumProtocolsA),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumProtocolsW),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersA),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersW),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersExA),
-              ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersExW),
-              ADD_VALUE (0, "ws2_32.dll", WSACancelBlockingCall),
-              ADD_VALUE (1, "ws2_32.dll", WSAWaitForMultipleEvents),
-              ADD_VALUE (1, "ws2_32.dll", WSCGetProviderPath),
-              ADD_VALUE (0, "ws2_32.dll", accept),
-              ADD_VALUE (0, "ws2_32.dll", bind),
-              ADD_VALUE (0, "ws2_32.dll", closesocket),
-              ADD_VALUE (0, "ws2_32.dll", connect),
-              ADD_VALUE (0, "ws2_32.dll", ioctlsocket),
-              ADD_VALUE (0, "ws2_32.dll", select),
-              ADD_VALUE (0, "ws2_32.dll", listen),
-              ADD_VALUE (0, "ws2_32.dll", recv),
-              ADD_VALUE (0, "ws2_32.dll", recvfrom),
-              ADD_VALUE (0, "ws2_32.dll", send),
-              ADD_VALUE (0, "ws2_32.dll", sendto),
-              ADD_VALUE (0, "ws2_32.dll", setsockopt),
-              ADD_VALUE (0, "ws2_32.dll", getsockopt),
-              ADD_VALUE (0, "ws2_32.dll", shutdown),
-              ADD_VALUE (0, "ws2_32.dll", socket),
-              ADD_VALUE (0, "ws2_32.dll", getservbyport),
-              ADD_VALUE (0, "ws2_32.dll", getservbyname),
-              ADD_VALUE (0, "ws2_32.dll", gethostbyname),
-              ADD_VALUE (0, "ws2_32.dll", gethostbyaddr),
-              ADD_VALUE (0, "ws2_32.dll", gethostname),
-              ADD_VALUE (0, "ws2_32.dll", GetHostNameW),
-              ADD_VALUE (0, "ws2_32.dll", htons),
-              ADD_VALUE (0, "ws2_32.dll", ntohs),
-              ADD_VALUE (0, "ws2_32.dll", htonl),
-              ADD_VALUE (0, "ws2_32.dll", ntohl),
-              ADD_VALUE (0, "ws2_32.dll", WSAHtons),
-              ADD_VALUE (0, "ws2_32.dll", WSAHtonl),
-              ADD_VALUE (0, "ws2_32.dll", WSANtohs),
-              ADD_VALUE (0, "ws2_32.dll", WSANtohl),
-              ADD_VALUE (0, "ws2_32.dll", inet_addr),
-              ADD_VALUE (0, "ws2_32.dll", inet_ntoa),
-              ADD_VALUE (0, "ws2_32.dll", getpeername),
-              ADD_VALUE (0, "ws2_32.dll", getsockname),
-              ADD_VALUE (0, "ws2_32.dll", getprotobynumber),
-              ADD_VALUE (0, "ws2_32.dll", getprotobyname),
-              ADD_VALUE (0, "ws2_32.dll", getnameinfo),
-              ADD_VALUE (0, "ws2_32.dll", getaddrinfo),
-              ADD_VALUE (0, "ws2_32.dll", freeaddrinfo),
-              ADD_VALUE (0, "ws2_32.dll", GetAddrInfoW),
-              ADD_VALUE (0, "ws2_32.dll", FreeAddrInfoW),
-              ADD_VALUE (1, "ws2_32.dll", GetNameInfoW),
-              ADD_VALUE (1, "ws2_32.dll", inet_pton),
-              ADD_VALUE (1, "ws2_32.dll", inet_ntop),
-              ADD_VALUE (1, "ws2_32.dll", InetPtonW),
-              ADD_VALUE (1, "ws2_32.dll", InetNtopW),
-              ADD_VALUE (1, "ws2_32.dll", WSASetRecvIPEcn),  // Win-11 Preview?
-              ADD_VALUE (1, "ws2_32.dll", WSAGetRecvIPEcn),  // Win-11 Preview?
-              ADD_VALUE (0, "ntdll.dll",  RtlCaptureStackBackTrace),
-           // ADD_VALUE (1, "kernel32.dll", WaitForMultipleObjectsEx),
+static LoadTable dyn_funcs [] = {
+                 ADD_VALUE (0, "ws2_32.dll", WSAStartup),
+                 ADD_VALUE (0, "ws2_32.dll", WSACleanup),
+                 ADD_VALUE (0, "ws2_32.dll", WSAGetLastError),
+                 ADD_VALUE (0, "ws2_32.dll", WSASetLastError),
+                 ADD_VALUE (0, "ws2_32.dll", WSASocketA),
+                 ADD_VALUE (0, "ws2_32.dll", WSASocketW),
+                 ADD_VALUE (0, "ws2_32.dll", WSAIoctl),
+                 ADD_VALUE (0, "ws2_32.dll", WSACreateEvent),
+                 ADD_VALUE (0, "ws2_32.dll", WSACloseEvent),
+                 ADD_VALUE (0, "ws2_32.dll", WSAResetEvent),
+                 ADD_VALUE (0, "ws2_32.dll", WSASetEvent),
+                 ADD_VALUE (0, "ws2_32.dll", WSAEventSelect),
+                 ADD_VALUE (0, "ws2_32.dll", WSAAsyncSelect),
+                 ADD_VALUE (0, "ws2_32.dll", WSAAccept),
+                 ADD_VALUE (0, "ws2_32.dll", WSAAddressToStringA),
+                 ADD_VALUE (0, "ws2_32.dll", WSAAddressToStringW),
+                 ADD_VALUE (0, "ws2_32.dll", WSAStringToAddressA),
+                 ADD_VALUE (0, "ws2_32.dll", WSAStringToAddressW),
+                 ADD_VALUE (0, "ws2_32.dll", WSADuplicateSocketA),
+                 ADD_VALUE (0, "ws2_32.dll", WSADuplicateSocketW),
+                 ADD_VALUE (0, "ws2_32.dll", __WSAFDIsSet),
+                 ADD_VALUE (0, "ws2_32.dll", WSARecv),
+                 ADD_VALUE (0, "ws2_32.dll", WSARecvDisconnect),
+                 ADD_VALUE (0, "ws2_32.dll", WSARecvFrom),
+                 ADD_VALUE (1, "Mswsock.dll",WSARecvEx),
+                 ADD_VALUE (0, "ws2_32.dll", WSASend),
+                 ADD_VALUE (0, "ws2_32.dll", WSASendTo),
+                 ADD_VALUE (0, "ws2_32.dll", WSAConnect),
+                 ADD_VALUE (1, "ws2_32.dll", WSAConnectByList),   /* Windows Vista+ */
+                 ADD_VALUE (1, "ws2_32.dll", WSAConnectByNameA),  /* Windows Vista+ */
+                 ADD_VALUE (1, "ws2_32.dll", WSAConnectByNameW),  /* Windows Vista+ */
+                 ADD_VALUE (1, "ws2_32.dll", WSAPoll),
+                 ADD_VALUE (0, "ws2_32.dll", WSAGetOverlappedResult),  /* In `overlap.c`; not static via `DEF_WIN_FUNC()` */
+                 ADD_VALUE (0, "ws2_32.dll", WSAEnumNetworkEvents),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumProtocolsA),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumProtocolsW),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersA),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersW),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersExA),
+                 ADD_VALUE (1, "ws2_32.dll", WSAEnumNameSpaceProvidersExW),
+                 ADD_VALUE (0, "ws2_32.dll", WSACancelBlockingCall),
+                 ADD_VALUE (1, "ws2_32.dll", WSAWaitForMultipleEvents),
+                 ADD_VALUE (1, "ws2_32.dll", WSCGetProviderPath),
+                 ADD_VALUE (0, "ws2_32.dll", accept),
+                 ADD_VALUE (0, "ws2_32.dll", bind),
+                 ADD_VALUE (0, "ws2_32.dll", closesocket),
+                 ADD_VALUE (0, "ws2_32.dll", connect),
+                 ADD_VALUE (0, "ws2_32.dll", ioctlsocket),
+                 ADD_VALUE (0, "ws2_32.dll", select),
+                 ADD_VALUE (0, "ws2_32.dll", listen),
+                 ADD_VALUE (0, "ws2_32.dll", recv),
+                 ADD_VALUE (0, "ws2_32.dll", recvfrom),
+                 ADD_VALUE (0, "ws2_32.dll", send),
+                 ADD_VALUE (0, "ws2_32.dll", sendto),
+                 ADD_VALUE (0, "ws2_32.dll", setsockopt),
+                 ADD_VALUE (0, "ws2_32.dll", getsockopt),
+                 ADD_VALUE (0, "ws2_32.dll", shutdown),
+                 ADD_VALUE (0, "ws2_32.dll", socket),
+                 ADD_VALUE (0, "ws2_32.dll", getservbyport),
+                 ADD_VALUE (0, "ws2_32.dll", getservbyname),
+                 ADD_VALUE (0, "ws2_32.dll", gethostbyname),
+                 ADD_VALUE (0, "ws2_32.dll", gethostbyaddr),
+                 ADD_VALUE (0, "ws2_32.dll", gethostname),
+                 ADD_VALUE (0, "ws2_32.dll", GetHostNameW),
+                 ADD_VALUE (0, "ws2_32.dll", htons),
+                 ADD_VALUE (0, "ws2_32.dll", ntohs),
+                 ADD_VALUE (0, "ws2_32.dll", htonl),
+                 ADD_VALUE (0, "ws2_32.dll", ntohl),
+                 ADD_VALUE (0, "ws2_32.dll", WSAHtons),
+                 ADD_VALUE (0, "ws2_32.dll", WSAHtonl),
+                 ADD_VALUE (0, "ws2_32.dll", WSANtohs),
+                 ADD_VALUE (0, "ws2_32.dll", WSANtohl),
+                 ADD_VALUE (0, "ws2_32.dll", inet_addr),
+                 ADD_VALUE (0, "ws2_32.dll", inet_ntoa),
+                 ADD_VALUE (0, "ws2_32.dll", getpeername),
+                 ADD_VALUE (0, "ws2_32.dll", getsockname),
+                 ADD_VALUE (0, "ws2_32.dll", getprotobynumber),
+                 ADD_VALUE (0, "ws2_32.dll", getprotobyname),
+                 ADD_VALUE (0, "ws2_32.dll", getnameinfo),
+                 ADD_VALUE (0, "ws2_32.dll", getaddrinfo),
+                 ADD_VALUE (0, "ws2_32.dll", freeaddrinfo),
+                 ADD_VALUE (0, "ws2_32.dll", GetAddrInfoW),
+                 ADD_VALUE (0, "ws2_32.dll", FreeAddrInfoW),
+                 ADD_VALUE (1, "ws2_32.dll", GetNameInfoW),
+                 ADD_VALUE (1, "ws2_32.dll", inet_pton),
+                 ADD_VALUE (1, "ws2_32.dll", inet_ntop),
+                 ADD_VALUE (1, "ws2_32.dll", InetPtonW),
+                 ADD_VALUE (1, "ws2_32.dll", InetNtopW),
+                 ADD_VALUE (1, "ws2_32.dll", WSASetRecvIPEcn),  // Win-11 Preview?
+                 ADD_VALUE (1, "ws2_32.dll", WSAGetRecvIPEcn),  // Win-11 Preview?
+                 ADD_VALUE (0, "ntdll.dll",  RtlCaptureStackBackTrace),
+              // ADD_VALUE (1, "kernel32.dll", WaitForMultipleObjectsEx),
 
-             /**
-              * Allthough `WSASendMsg()` seems to be an "extension-function"
-              * accessible only (?) via the `WSAID_WSASENDMSG` GUID, it is present
-              * in `%WinDir\ws2_32.dll`.
-              * Add it as an option.
-              */
-              ADD_VALUE (1, "ws2_32.dll", WSASendMsg),
-            };
+                /**
+                 * Allthough `WSASendMsg()` seems to be an "extension-function"
+                 * accessible only (?) via the `WSAID_WSASENDMSG` GUID, it is present
+                 * in `%WinDir\ws2_32.dll`.
+                 * Add it as an option.
+                 */
+                 ADD_VALUE (1, "ws2_32.dll", WSASendMsg),
+               };
 
 void load_ws2_funcs (void)
 {
@@ -574,7 +565,7 @@ void load_ws2_funcs (void)
   ARGSUSED (p_WaitForMultipleObjectsEx); /* Silence the warning */
 }
 
-const struct LoadTable *find_ws2_func_by_name (const char *func)
+const LoadTable *find_ws2_func_by_name (const char *func)
 {
   return find_dynamic_table (dyn_funcs, DIM(dyn_funcs), func);
 }
@@ -605,7 +596,7 @@ static void wstrace_printf (bool first_line, const char *fmt, ...)
   else if (!first_line && !g_cfg.compact)
   {
     C_putc ('\n');
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
   }
 
   va_start (args, fmt);
@@ -1682,11 +1673,11 @@ int WINAPI select (int nfds, fd_set *rd_fd, fd_set *wr_fd, fd_set *ex_fd, const 
 
     if (g_cfg.dump_select)
     {
-      C_indent (g_cfg.trace_indent+2);
+      C_indent (g_cfg.trace_indent + 2);
       C_puts ("~4" FD_INPUT);
       dump_select (rd_copy, wr_copy, ex_copy, g_cfg.trace_indent + 1 + sizeof(FD_OUTPUT));
 
-      C_indent (g_cfg.trace_indent+2);
+      C_indent (g_cfg.trace_indent + 2);
       C_puts (FD_OUTPUT);
       dump_select (rd_fd, wr_fd, ex_fd, g_cfg.trace_indent + 1 + sizeof(FD_OUTPUT));
       C_puts ("~0");
@@ -2409,7 +2400,7 @@ int WINAPI WSAEnumProtocolsA (int *protocols, WSAPROTOCOL_INFOA *proto_info, DWO
   {
     for (i = 0; i < rc; i++)
     {
-      C_indent (g_cfg.trace_indent+2);
+      C_indent (g_cfg.trace_indent + 2);
       C_printf ("~1Provider Entry # %d:\n", i);
       dump_wsaprotocol_info ('A', proto_info + i, p_WSCGetProviderPath);
     }
@@ -2442,7 +2433,7 @@ int WINAPI WSAEnumProtocolsW (int *protocols, WSAPROTOCOL_INFOW *proto_info, DWO
   {
     for (i = 0; i < rc; i++)
     {
-      C_indent (g_cfg.trace_indent+2);
+      C_indent (g_cfg.trace_indent + 2);
       C_printf ("~1Provider Entry # %d\n", i);
       dump_wsaprotocol_info ('W', proto_info + i, p_WSCGetProviderPath);
     }
@@ -2637,13 +2628,13 @@ int WINAPI WSAPoll (LPWSAPOLLFD fd_array, ULONG fds, int timeout_ms)
     wstrace_printf (false, "WSAPoll (0x%" ADDR_FMT ", %lu, %s) --> %s\n",
                     ADDR_CAST(fd_array), fds, ms_buf, socket_or_error(rc));
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_puts ("~4" FD_INPUT " ");
     if (fd_in)
          dump_wsapollfd (fd_in, fds, g_cfg.trace_indent + 2 + sizeof(FD_INPUT), false);
     else C_puts ("None!\n");
 
-    C_indent (g_cfg.trace_indent+2);
+    C_indent (g_cfg.trace_indent + 2);
     C_puts (FD_OUTPUT " ");
     if (fd_array)
          dump_wsapollfd (fd_array, fds, g_cfg.trace_indent + 2 + sizeof(FD_OUTPUT), true);
@@ -2826,7 +2817,7 @@ SOCKET WINAPI socket (int family, int type, int protocol)
 
 struct servent *WINAPI getservbyport (int port, const char *proto)
 {
-  struct servent *rc;
+  SERVENT *rc;
 
   CHECK_PTR (p_getservbyport);
   rc = (*p_getservbyport) (port, proto);
@@ -2845,7 +2836,7 @@ struct servent *WINAPI getservbyport (int port, const char *proto)
 
 struct servent *WINAPI getservbyname (const char *serv, const char *proto)
 {
-  struct servent *rc;
+  SERVENT *rc;
 
   CHECK_PTR (p_getservbyname);
   rc = (*p_getservbyname) (serv, proto);
@@ -2864,7 +2855,7 @@ struct servent *WINAPI getservbyname (const char *serv, const char *proto)
 
 struct hostent *WINAPI gethostbyname (const char *name)
 {
-  struct hostent *rc;
+  HOSTENT *rc;
 
   CHECK_PTR (p_gethostbyname);
   rc = (*p_gethostbyname) (name);
@@ -2896,7 +2887,7 @@ struct hostent *WINAPI gethostbyname (const char *name)
 
 struct hostent *WINAPI gethostbyaddr (const char *addr, int len, int type)
 {
-  struct hostent *rc;
+  HOSTENT *rc;
 
   CHECK_PTR (p_gethostbyaddr);
   rc = (*p_gethostbyaddr) (addr, len, type);
@@ -3270,7 +3261,7 @@ int WINAPI getaddrinfo (const char *host_name, const char *serv_name,
   WSTRACE ("getaddrinfo (\"%s\", %s, <hints>, ...) --> %s\n"
            "%*shints: %s",
            host_name, serv_name, get_error(rc, 0),
-           g_cfg.trace_indent+4, "",
+           g_cfg.trace_indent + 4, "",
            get_addrinfo_hint(hints, g_cfg.trace_indent + 3 + sizeof("hints: ")));
 
   if (rc == NO_ERROR && *res && !g_exclude_this)
@@ -3336,7 +3327,7 @@ INT WINAPI GetAddrInfoW (const wchar_t *host_name, const wchar_t *serv_name,
   WSTRACE ("GetAddrInfoW (\"%ws\", %ws, <hints>, ...) --> %s\n"
            "%*shints: %s",
            host_name, serv_name, get_error(rc, 0),
-           g_cfg.trace_indent+4, "",
+           g_cfg.trace_indent + 4, "",
            get_addrinfo_hintW(hints, g_cfg.trace_indent + 3 + sizeof("hints: ")));
 
   if (rc == NO_ERROR && *res && !g_exclude_this)
